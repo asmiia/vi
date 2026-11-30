@@ -1,0 +1,1 @@
+{ "name": "Neon theme", "version": "1.0.0", "author": "example", "description": "Pink glow on the playing line (CSS only)", "permissions": ["style", "events"] }
