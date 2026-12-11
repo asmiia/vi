@@ -34,6 +34,9 @@ pub struct WebTrack {
   uri: String,
 }
 
+/// Unix time until which `yt_direct` is not tried (YouTube is asking this network to sign in).
+static DIRECT_OFF_UNTIL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 #[derive(Serialize, Clone)]
 pub struct Stream {
   url: String,
@@ -55,6 +58,7 @@ pub struct Media {
   http: reqwest::Client,
   streams: Mutex<HashMap<String, (Instant, Stream)>>,
   sc_id: tokio::sync::Mutex<Option<String>>,
+  visitor: tokio::sync::Mutex<Option<(Instant, String)>>, // YouTube's anonymous visitor id, refreshed every 25 min
   ytdlp: tokio::sync::Mutex<Option<PathBuf>>,
 }
 
@@ -1357,6 +1361,7 @@ impl Media {
       http: reqwest::Client::builder().user_agent(UA).timeout(Duration::from_secs(20)).local_address(std::net::IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED)).build().expect("http client"),
       streams: Mutex::new(HashMap::new()),
       sc_id: tokio::sync::Mutex::new(None),
+      visitor: tokio::sync::Mutex::new(None),
       ytdlp: tokio::sync::Mutex::new(None),
     }
   }
@@ -1442,6 +1447,75 @@ impl Media {
       return r.error_for_status().map_err(e2s)?.json().await.map_err(e2s);
     }
     Err("SoundCloud refused the request".into())
+  }
+
+  /// Fast path for YouTube songs: ask the player endpoint directly (what the mobile and TV apps do) instead of starting yt-dlp.
+  /// Takes well under a second. Any problem (age gate, bot check, a client YouTube stopped serving) returns Err and the caller
+  /// falls back to yt-dlp.
+  /// An anonymous visitor id from YouTube's home page. Sent with the player request it makes the request look like an ordinary
+  /// first-time visitor, which is what gets past the "confirm you're not a bot" check for anonymous clients.
+  async fn visitor_id(&self) -> Option<String> {
+    let mut g = self.visitor.lock().await;
+    if let Some((at, v)) = g.as_ref() {
+      if at.elapsed() < Duration::from_secs(25 * 60) {
+        return Some(v.clone());
+      }
+    }
+    let page = self.http.get("https://www.youtube.com/").header("Accept-Language", "en-US,en;q=0.9").header("User-Agent", crate::proxy::gv_ua("")).timeout(Duration::from_secs(5)).send().await.ok()?.text().await.ok()?;
+    let at = page.find("\"visitorData\":\"")? + 15;
+    let v: String = page[at..].chars().take_while(|c| *c != '"').collect();
+    if v.len() < 20 {
+      return None;
+    }
+    *g = Some((Instant::now(), v.clone()));
+    Some(v)
+  }
+
+  async fn yt_direct(&self, uri: &str) -> Result<Stream, String> {
+    let id = reqwest::Url::parse(uri).ok().and_then(|u| u.query_pairs().find(|(k, _)| k == "v").map(|(_, v)| v.into_owned())).ok_or("not a watch link")?;
+    // (client name, id, version, extra client fields, user agent): the same agents the proxy sends back (see proxy::gv_ua)
+    let clients: [(&str, &str, &str, Value, &str); 2] = [
+      ("ANDROID_VR", "28", "1.61.48", json!({"deviceMake":"Oculus","deviceModel":"Quest 3","androidSdkVersion":32,"osName":"Android","osVersion":"12L"}), "com.google.android.apps.youtube.vr.oculus/1.61.48 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"),
+      ("TVHTML5_SIMPLY_EMBEDDED_PLAYER", "85", "2.0", json!({}), "Mozilla/5.0 (SMART-TV; LINUX; Tizen 6.5) AppleWebKit/537.36 (KHTML, like Gecko) 85.0.4183.93/6.5 TV Safari/537.36"),
+    ];
+    let mut errs: Vec<String> = vec![];
+    let visitor = self.visitor_id().await;
+    for (name, cid, ver, extra, ua) in clients {
+      let mut client = json!({"clientName": name, "clientVersion": ver, "hl": "en", "gl": "US", "userAgent": ua});
+      if let Some(v) = &visitor {
+        client["visitorData"] = json!(v);
+      }
+      if let (Some(c), Some(x)) = (client.as_object_mut(), extra.as_object()) {
+        c.extend(x.clone());
+      }
+      let mut ctx = json!({"client": client});
+      if name.starts_with("TVHTML5") {
+        ctx["thirdParty"] = json!({"embedUrl": "https://www.youtube.com/"});
+      }
+      let body = json!({"videoId": id, "context": ctx, "contentCheckOk": true, "racyCheckOk": true});
+      let r = self.http.post("https://www.youtube.com/youtubei/v1/player?prettyPrint=false").header("User-Agent", ua).header("X-YouTube-Client-Name", cid).header("X-YouTube-Client-Version", ver).header("X-Goog-Visitor-Id", visitor.as_deref().unwrap_or("")).timeout(Duration::from_secs(5)).json(&body).send().await;
+      let v: Value = match r {
+        Ok(r) if r.status().is_success() => r.json().await.map_err(e2s)?,
+        Ok(r) => { errs.push(format!("{name}: status {}", r.status())); continue }
+        Err(e) => { errs.push(format!("{name}: {e}")); continue }
+      };
+      let status = s(&v, "/playabilityStatus/status").unwrap_or_default();
+      if status != "OK" {
+        errs.push(format!("{name}: {status} {}", s(&v, "/playabilityStatus/reason").unwrap_or_default()));
+        continue;
+      }
+      let mut audio: Vec<&Value> = v.pointer("/streamingData/adaptiveFormats").and_then(Value::as_array).into_iter().flatten()
+        .filter(|f| f.get("url").is_some() && s(f, "/mimeType").is_some_and(|m| m.starts_with("audio/")))
+        .collect();
+      // AAC in an mp4 plays everywhere; otherwise take Opus. Best bitrate first.
+      audio.sort_by_key(|f| (!s(f, "/mimeType").is_some_and(|m| m.contains("mp4")), std::cmp::Reverse(f.get("bitrate").and_then(Value::as_u64).unwrap_or(0))));
+      let Some(url) = audio.first().and_then(|f| s(f, "/url")) else { errs.push(format!("{name}: no direct audio link")); continue };
+      if self.probe(&url).await {
+        return Ok(Stream { url, hls: false });
+      }
+      errs.push(format!("{name}: link refused (403)"));
+    }
+    Err(errs.join(" | "))
   }
 
   async fn sc_resolve(&self, uri: &str) -> Result<Stream, String> {
@@ -1568,9 +1642,21 @@ impl Media {
     let st = if uri.starts_with("sc|") {
       self.sc_resolve(uri).await?
     } else if uri.starts_with("https://") {
-      let exe = self.ensure_ytdlp(app, bin).await?;
-      let (u, c) = (uri.to_string(), cookies.clone());
-      self.resolve_yt(exe, u, c, "bestaudio/best".to_string(), &[Some("web_creator"), None, Some("android_vr")], fg).await?
+      // when YouTube asks anonymous clients to sign in, skip the direct lookup for a while instead of paying for it on every song
+      let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+      let direct = if now < DIRECT_OFF_UNTIL.load(std::sync::atomic::Ordering::Relaxed) { Err("paused after a bot check".to_string()) } else { self.yt_direct(uri).await };
+      match direct {
+        Ok(st) => st,
+        Err(e) => {
+          if e.contains("not a bot") || e.contains("LOGIN_REQUIRED") {
+            DIRECT_OFF_UNTIL.store(now + 15 * 60, std::sync::atomic::Ordering::Relaxed);
+          }
+          eprintln!("[vi]   direct lookup failed ({e}), using yt-dlp");
+          let exe = self.ensure_ytdlp(app, bin).await?;
+          let (u, c) = (uri.to_string(), cookies.clone());
+          self.resolve_yt(exe, u, c, "bestaudio/best".to_string(), &[Some("web_creator"), None, Some("android_vr")], fg).await?
+        }
+      }
     } else {
       return Err("unsupported track".into());
     };
@@ -2594,6 +2680,19 @@ Connection: close
     let bad2 = format!("http://127.0.0.1:{}/img/nope?u={}", p.port(), URL_SAFE_NO_PAD.encode(img));
     assert_eq!(c.get(&bad2).send().await.unwrap().status().as_u16(), 403);
     let _ = std::fs::remove_dir_all(&base);
+  }
+
+  /// Live: the direct player lookup returns a link the CDN accepts, and says how long it took.
+  #[tokio::test]
+  #[ignore]
+  async fn live_yt_direct_is_fast() {
+    let m = Media::new();
+    for id in ["5NV6Rdv1a3I", "dQw4w9WgXcQ"] {
+      let t0 = std::time::Instant::now();
+      let st = m.yt_direct(&format!("https://www.youtube.com/watch?v={id}")).await.unwrap_or_else(|e| panic!("{id}: {e}"));
+      println!("YTDIRECT {id}: {} ms, {}", t0.elapsed().as_millis(), &st.url[..60]);
+      assert!(!st.hls && m.probe(&st.url).await);
+    }
   }
 
   /// Live: a SoundCloud song (streaming playlist) is saved as a plain .aac, tagged with cover art, read back and decoded by Vi's own player.

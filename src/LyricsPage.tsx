@@ -88,16 +88,23 @@ export function LyricsView({ track, playing, onSeek, full = false, onFull }: { t
 }
 
 /** The small "Lyrics preview" card in the now-playing panel. */
-export function LyricsPreview({ track, onOpen }: { track: Track; onOpen: () => void }) {
+export function LyricsPreview({ track, onOpen, hide }: { track: Track; onOpen: () => void; hide?: boolean }) {
   const ly = useLyrics(track)
   const { positionMs } = usePos()
   if (!ly || !ly.lines.length) return null
   const idx = ly.synced ? Math.max(0, activeIndex(ly.lines, positionMs)) : 0
-  const shown = ly.lines.slice(idx, idx + 4).filter((l) => l.text)
+  const lines = ly.lines.filter((l) => l.text)
+  const at = Math.max(0, lines.findIndex((l) => l === ly.lines[idx]))
   return (
-    <button className="lyp" onClick={onOpen}>
+    <div className="lypx" data-hide={hide || undefined}><div>
+    <button className="lyp" onClick={onOpen} tabIndex={hide ? -1 : 0}>
       <h4>Lyrics preview</h4>
-      {shown.map((l, i) => <p key={idx + i} className={i === 0 ? 'on' : ''}>{l.text}</p>)}
+      <div className="lypw">
+        <div className="lypl" ref={(el) => { const row = el?.children[at] as HTMLElement | undefined; if (el && row) el.style.transform = `translateY(${-row.offsetTop}px)` }}>
+          {lines.map((l, i) => <p key={i} className={i === at ? 'on' : ''}>{l.text}</p>)}
+        </div>
+      </div>
     </button>
+    </div></div>
   )
 }

@@ -14,7 +14,7 @@ const loadOpts = (): VizOpts => { try { return { ...defaultViz, ...JSON.parse(lo
 
 interface Props {
   track: Track; playing: boolean; starting: boolean; liked: boolean; shuffle: boolean; repeat: 'off' | 'all' | 'one'; tint: string
-  onToggle: () => void; onPrev: () => void; onNext: () => void; onSeek: (ms: number) => void; onShuffle: () => void; onRepeat: () => void; onLike: () => void; onClose: () => void
+  onToggle: () => void; onPrev: () => void; onNext: () => void; onSeek: (ms: number) => void; onShuffle: () => void; onRepeat: () => void; onLike: () => void; onClose: () => void; windowFull: boolean; onWindowFull: () => void
 }
 
 /** Full-screen "now playing": a WebGL visualizer behind the cover, the lyrics and the media controls. */
@@ -27,6 +27,10 @@ export default function NowFull(p: Props) {
   const [panel, setPanel] = useState(false)
   const [clean, setClean] = useState(false) // only the visualizer
   const [glErr, setGlErr] = useState('')
+  const [shared, setShared] = useState(false)
+  const share = () => { navigator.clipboard?.writeText(`${track.artist} - ${track.title}\nhttps://music.youtube.com/search?q=${encodeURIComponent(track.artist + ' ' + track.title)}`).then(() => { setShared(true); window.setTimeout(() => setShared(false), 1600) }).catch(() => {}) }
+  const [leaving, setLeaving] = useState(false) // slides back down before it unmounts
+  const close = () => { if (leaving) return; setLeaving(true); window.setTimeout(p.onClose, 380) }
   const [idle, setIdle] = useState(false) // the controls fade away when the mouse has not moved for a few seconds
   useEffect(() => {
     let t: ReturnType<typeof setTimeout>
@@ -54,12 +58,12 @@ export default function NowFull(p: Props) {
   useEffect(() => { if (viz.current) viz.current.playing = playing }, [playing])
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { if (panel) setPanel(false); else if (clean) setClean(false); else p.onClose() }
+      if (e.key === 'Escape') { if (panel) setPanel(false); else if (clean) setClean(false); else close() }
       else if (e.key === 'ArrowRight' && e.altKey) setOpts((s) => { const n = { ...s, preset: PRESETS[(PRESETS.indexOf(s.preset) + 1) % PRESETS.length] }; try { localStorage.setItem(KEY, JSON.stringify(n)) } catch { /* storage blocked */ } return n })
     }
     addEventListener('keydown', k)
     return () => removeEventListener('keydown', k)
-  }, [panel, clean, p.onClose]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [panel, clean, p.onClose, leaving]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // lyrics
   const ly = useLyrics(track)
@@ -69,15 +73,16 @@ export default function NowFull(p: Props) {
   const solo = ly === null || (!!ly && (ly.lines.length === 0 || (ly.lines.length === 1 && /instrumental/i.test(ly.lines[0].text))))
 
   return (
-    <div className={'nf' + (clean ? ' clean' : '') + (idle && !panel ? ' idle' : '')} role="dialog" aria-label="Full screen now playing">
-      {opts.bgMode === 'shader' ? <canvas ref={canvas} className="nfgl" /> : <div className="lybg nfcoverbg" aria-hidden style={{ '--cover': track.art ? `url("${img(track.art)}")` : 'none' } as CSSProperties}><i /><i /></div>}
+    <div className={'nf' + (clean ? ' clean' : '') + (leaving ? ' leaving' : '') + (idle && !panel ? ' nfidle' : '')} role="dialog" aria-label="Full screen now playing">
+      {opts.bgMode === 'shader' ? <canvas ref={canvas} className="nfgl" /> : <div className="lybg nfcoverbg" aria-hidden style={{ '--cover': track.art ? `url("${img(track.art)}")` : 'none' } as CSSProperties}><i /><i /><i /><i /></div>}
       <div className="nfshade" />
       {glErr && <p className="nferr">The visualizer needs WebGL ({glErr}).</p>}
 
       <div className="nftop">
-        <button className="icon" title="Close (Esc)" aria-label="Close" onClick={p.onClose}><I d={IC.x} size={24} /></button>
+        <button className="icon nfclose" title="Close (Esc)" aria-label="Close" onClick={close}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m6 9 6 6 6-6" /></svg></button>
         <span className="nfsp" />
         {ly && <LyricTools t={tools} synced={ly.synced} />}
+        <button className={'icon' + (p.windowFull ? ' lit' : '')} title={p.windowFull ? 'Leave full screen' : 'Full screen window'} aria-label="Full screen window" onClick={p.onWindowFull}><I d={IC.full} size={22} /></button>
         <button className={'icon' + (clean ? ' lit' : '')} title="Visualizer only (Esc to come back)" aria-label="Visualizer only" onClick={() => setClean((c) => !c)}><I d={IC.video} size={22} /></button>
         <button className={'icon' + (panel ? ' lit' : '')} title="Visualizer settings" aria-label="Visualizer settings" onClick={() => setPanel((s) => !s)}><I d={IC.gear} size={22} /></button>
       </div>
@@ -114,6 +119,7 @@ export default function NowFull(p: Props) {
             <button className="pp big" aria-label={playing ? 'Pause' : 'Play'} onClick={p.onToggle}>{p.starting ? <span className="spin" /> : <I d={playing ? IC.pause : IC.play} size={30} />}</button>
             <button className="icon" aria-label="Next" onClick={p.onNext}><I d={IC.next} size={30} /></button>
             <button className={'icon rep' + (p.repeat !== 'off' ? ' lit' : '')} aria-label="Repeat" onClick={p.onRepeat}><I d={IC.repeat} size={24} />{p.repeat === 'one' && <i>1</i>}</button>
+            <button className={'icon' + (shared ? ' lit' : '')} title="Copy a link to this song" aria-label="Share" onClick={share}>{shared ? <I d={IC.check} size={24} /> : <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" /></svg>}</button>
           </div>
         </section>
 

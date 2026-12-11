@@ -1283,8 +1283,8 @@ html.vi-mesh .app::before { background: radial-gradient(60vw 60vh at 15% 20%, co
 .nfseek { gap: 10px; }
 /* the controls and the top buttons fade out when idle, like a music video player */
 .nf .nftop, .nf .nfctl { transition: opacity .35s ease; }
-.nf.idle .nftop, .nf.idle .nfctl { opacity: 0; pointer-events: none; }
-.nf.idle { cursor: none; }
+.nf.nfidle .nftop, .nf.nfidle .nfctl { opacity: 0; pointer-events: none; }
+.nf.nfidle { cursor: none; }
 
 /* full screen controls: plain icons, one white play button, a small dot under what is switched on */
 .nfctl { gap: 24px; align-items: center; }
@@ -1381,3 +1381,89 @@ html.vi-mesh .app::before { background: radial-gradient(60vw 60vh at 15% 20%, co
 
 /* sung words no longer lift up; the line only brightens */
 .lyw { transform: none; }
+
+/* full-screen player: Sync and translate sit at the top of the lyrics and scroll away with them */
+.nftools { padding-bottom: 18px; }
+.nfly .lytools { color: #fff; }
+.nfly .lyoff, .nfly .lytr { background: rgba(0, 0, 0, .35); backdrop-filter: blur(10px); color: #fff; }
+.nfly .lyoff button { color: #fff; }
+
+/* lyrics use Inter (bundled): cleaner letterforms than the system font at large sizes, Latin and Cyrillic */
+.lyx, .lyl, .lylines p { font-family: 'Inter Variable', var(--font); }
+.lyl, .lylines p { font-weight: 700; letter-spacing: -.022em; line-height: 1.24; }
+
+/* lyrics preview: one list that glides up a line at a time (ease-in-out, like the lyrics page) instead of swapping its lines */
+.lypw { height: 140px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+.lypl { position: relative; transition: transform .42s cubic-bezier(.65, 0, .35, 1); }
+.lyp p { transition: color .42s; }
+
+/* the preview folds away while the lyrics page itself is open, and pops back when it closes */
+.lypx { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .4s cubic-bezier(.65, 0, .35, 1), opacity .3s, transform .4s cubic-bezier(.34, 1.4, .64, 1); }
+.lypx > div { overflow: hidden; min-height: 0; }
+.lypx[data-hide] { grid-template-rows: 0fr; opacity: 0; transform: scale(.94); pointer-events: none; }
+
+/* now-playing cover lines up with the sidebar's covers */
+.bar { padding-left: 7px; }
+
+/* artist names: the "&" / "," separators are spans too, keep everything on one line */
+.np span span { display: inline; }
+.np span { white-space: nowrap; }
+
+/* waiting note: bigger, and it fills left to right like a lyric word */
+.lygap::before { font-size: calc(var(--ly) * 1.5); opacity: 1; background: linear-gradient(90deg, #fff calc(var(--g, 0) * 100%), rgba(255, 255, 255, .28) calc(var(--g, 0) * 100%)); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+.lygap[data-state='on'] { max-height: 3.4em; }
+
+
+/* fullscreen: calmer close button, and everything eases in one after another */
+.nftop .icon { transition: transform .2s cubic-bezier(.2, .8, .2, 1), background .2s, color .2s, opacity .35s; }
+.nftop .icon:hover { transform: scale(1.1); background: rgba(255, 255, 255, .18); }
+.nftop .icon:active { transform: scale(.94); }
+.nfclose { border: 1px solid rgba(255, 255, 255, .16); }
+@keyframes nf-rise { from { opacity: 0; transform: translateY(22px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes nf-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes nf-drop { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
+.nftop { animation: nf-drop .5s .05s cubic-bezier(.2, .8, .2, 1) backwards; }
+.nfcover { animation: nf-rise .7s .1s cubic-bezier(.2, .8, .2, 1) backwards; }
+.nfmeta { animation: nf-rise .6s .2s cubic-bezier(.2, .8, .2, 1) backwards; }
+.nfseek { animation: nf-rise .6s .27s cubic-bezier(.2, .8, .2, 1) backwards; }
+.nfctl { animation: nf-rise .6s .34s cubic-bezier(.2, .8, .2, 1) backwards; }
+.nfly { animation: nf-fade .9s .25s ease backwards; }
+.nfly .lyl { transition: opacity .6s ease, color .6s ease, transform .6s cubic-bezier(.2, .8, .2, 1), filter .6s ease; }
+.nfpanel { animation: nf-drop .35s cubic-bezier(.2, .8, .2, 1) backwards; }
+@media (prefers-reduced-motion: reduce) { .nftop, .nfcover, .nfmeta, .nfseek, .nfctl, .nfly, .nfpanel { animation: none; } }
+
+/* fullscreen "album art" background: four cover-art discs drifting on their own orbits, blurred and saturated as one layer */
+.nfcoverbg { background: #07070a; filter: blur(34px) saturate(1.9) contrast(1.1); transform: scale(1.15); animation: nf-fade 1.2s ease backwards; }
+.nfcoverbg i { filter: none; opacity: .68; animation-name: nf-orb1; animation-timing-function: ease-in-out; animation-iteration-count: infinite; animation-direction: alternate; will-change: transform; }
+.nfcoverbg i:nth-child(1) { width: 78%; left: -18%; top: -22%; right: auto; bottom: auto; animation-duration: 17s; }
+.nfcoverbg i:nth-child(2) { width: 74%; right: -16%; bottom: -24%; left: auto; top: auto; animation-name: nf-orb2; animation-duration: 21s; animation-direction: alternate; }
+.nfcoverbg i:nth-child(3) { width: 62%; right: 8%; top: 8%; animation-name: nf-orb3; animation-duration: 13s; opacity: .72; }
+.nfcoverbg i:nth-child(4) { width: 66%; left: 12%; bottom: 6%; animation-name: nf-orb4; animation-duration: 25s; }
+@keyframes nf-orb1 { from { transform: translate(0, 0) rotate(0) scale(1); } to { transform: translate(18%, 14%) rotate(40deg) scale(1.18); } }
+@keyframes nf-orb2 { from { transform: translate(0, 0) rotate(0) scale(1.1); } to { transform: translate(-16%, -12%) rotate(-50deg) scale(.92); } }
+@keyframes nf-orb3 { from { transform: translate(-10%, 8%) rotate(0) scale(.9); } to { transform: translate(8%, -12%) rotate(70deg) scale(1.2); } }
+@keyframes nf-orb4 { from { transform: translate(10%, -8%) rotate(20deg) scale(1.05); } to { transform: translate(-12%, 10%) rotate(-30deg) scale(.88); } }
+@media (prefers-reduced-motion: reduce) { .nfcoverbg i { animation: none; } }
+
+/* fullscreen slides up from the bottom and back down, instead of cutting in */
+@keyframes nf-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes nf-down { from { transform: none; } to { transform: translateY(100%); } }
+.nf { animation: nf-up .45s cubic-bezier(.22, 1, .36, 1) backwards; will-change: transform; }
+.nf.leaving { animation: nf-down .38s cubic-bezier(.4, 0, 1, 1) forwards; pointer-events: none; }
+
+.nfclose { border: 0; }
+.nftitle { display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; }
+.nftitle b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nftitle .icon { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; color: rgba(255, 255, 255, .75); transition: transform .15s, color .15s; }
+.nftitle .icon:hover { color: #fff; transform: scale(1.12); }
+.nftitle .icon.on { color: #ff5c8a; }
+.nfctl { gap: 28px; }
+.nfctl .icon { opacity: .9; }
+
+/* play/pause: scale on its own compositor layer so the glyph doesn't shimmer or shift while the button grows */
+.nfctl .pp.big { will-change: transform; backface-visibility: hidden; transition: transform .18s cubic-bezier(.2, .8, .2, 1), box-shadow .18s; }
+.nfctl .pp.big svg { display: block; pointer-events: none; }
+.nfctl .pp.big:hover { transform: scale(1.06) translateZ(0); }
+
+/* a waiting note only exists while its break is playing: before and after it, it collapses away completely */
+.lygap:not([data-state='on']) { max-height: 0 !important; opacity: 0 !important; padding: 0 !important; margin: 0 !important; overflow: hidden !important; }

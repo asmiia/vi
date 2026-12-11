@@ -838,23 +838,7 @@ export default function App() {
       }
     } catch (e) { setErr(msg(e)) }
   }
-  // the full-screen "now playing" takes the whole screen (no title bar either) and gives it back when it closes
   const nowFullOpen = lyricsOpen && lyFull && !!now && !showSettings
-  useEffect(() => {
-    if (!nowFullOpen) return
-    let was = true
-    ;(async () => {
-      try {
-        if (isTauri) { const w = getCurrentWindow(); was = await w.isFullscreen(); if (!was) { await w.setFullscreen(true); setFullscreen(true) } }
-        else if (!document.fullscreenElement) { was = false; await document.documentElement.requestFullscreen().catch(() => {}) }
-      } catch { /* not allowed here: stay in the window */ }
-    })()
-    return () => {
-      if (was) return
-      if (isTauri) getCurrentWindow().setFullscreen(false).then(() => setFullscreen(false)).catch(() => {})
-      else if (document.fullscreenElement) void document.exitFullscreen()
-    }
-  }, [nowFullOpen])
   const toggleFullscreen = async () => {
     if (isTauri) {
       const w = getCurrentWindow()
@@ -1208,7 +1192,6 @@ export default function App() {
       {tableFor(popular, { dated: false, remove: false, empty: searching ? 'Loading…' : 'No songs found for this artist.' })}
       {allSongs.length > 5 && <button className="seemore" onClick={() => setMoreSongs((m) => !m)}>{moreSongs ? 'Show less' : 'See more'}</button>}
       {moreSongs && allSongs.length > 10 && aData?.source !== 'soundcloud' && <button className="seemore" onClick={() => showAll(`Songs · ${aName}`, allSongs)}>{`Show all ${allSongs.length} songs`}</button>}
-      {aData?.bio && <section className="abio"><h3 className="svh">About</h3><p>{aData.bio}</p></section>}
       {aData && (
         <div className="asections">
           {aData.source === 'soundcloud' && aData.songs.length > 0 && (
@@ -1451,7 +1434,7 @@ export default function App() {
                 <div><h3>{now.album ? <button className="alink tl" title="Open the album" onClick={openNowAlbum}>{now.title}</button> : now.title}</h3><span className="rtart">{artistLinks(now.artist)}</span></div>
                 <button className={'icon heart' + (likedSet.has(key(now)) ? ' on' : '')} aria-label="Like" onClick={() => toggleLike(now)}><I d={IC.heart} size={24} /></button>
               </div>
-              {settings.lyrics && <LyricsPreview track={now} onOpen={() => setLyricsOpen(true)} />}
+              {settings.lyrics && <LyricsPreview track={now} hide={lyricsOpen} onOpen={() => setLyricsOpen(true)} />}
               <div className="about">
                 <span className="eyebrow">Playing on</span><b>{byId(now.provider).name}{now.via ? ' · effects via YouTube' : ''}</b>
                 {now.album && <><span className="eyebrow">Album</span><b><button className="alink tl" onClick={openNowAlbum}>{now.album}</button></b></>}
@@ -1478,7 +1461,7 @@ export default function App() {
       )}
 
       {vFull && showVideo && <div className="vfull"><VideoHost el={yt!.videoEl!} /><button className="icon vexp" title="Exit (Esc)" aria-label="Exit full window" onClick={() => setVFull(false)}><I d={IC.full} size={22} /></button></div>}
-      {lyricsOpen && lyFull && now && !showSettings && <NowFull track={now} playing={playing} starting={starting} liked={likedSet.has(key(now))} shuffle={shuffle} repeat={repeat} tint={tint ?? '#1ed760'} onToggle={toggle} onPrev={() => step(-1)} onNext={() => step(1)} onSeek={seek} onShuffle={() => setShuffle((s) => !s)} onRepeat={() => setRepeat((r) => (r === 'off' ? 'all' : r === 'all' ? 'one' : 'off'))} onLike={() => toggleLike(now)} onClose={() => setLyFull(false)} />}
+      {lyricsOpen && lyFull && now && !showSettings && <NowFull track={now} playing={playing} starting={starting} liked={likedSet.has(key(now))} shuffle={shuffle} repeat={repeat} tint={tint ?? '#1ed760'} onToggle={toggle} onPrev={() => step(-1)} onNext={() => step(1)} onSeek={seek} onShuffle={() => setShuffle((s) => !s)} onRepeat={() => setRepeat((r) => (r === 'off' ? 'all' : r === 'all' ? 'one' : 'off'))} onLike={() => toggleLike(now)} onClose={() => setLyFull(false)} windowFull={fullscreen} onWindowFull={toggleFullscreen} />}
       {err && <div className="toast bad" role="alert" onClick={() => setErr('')}>{err}</div>}
       <PlayerBar
         now={now} playing={playing} starting={starting} liked={!!now && likedSet.has(key(now))} shuffle={shuffle} repeat={repeat} volume={settings.volume}

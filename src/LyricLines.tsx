@@ -14,17 +14,27 @@ type Item =
 
 const GAP = 4500 // ms of silence after a line before the dots appear
 
+// How long a word takes to sing, relative to the others: sung time follows syllables (vowel groups), not letters,
+// so "strength" is quick and "everything" is not. Kana/CJK count per character, a trailing comma or full stop adds a rest.
+function wordWeight(w: string): number {
+  const cjk = (w.match(/[぀-ヿ㐀-鿿가-힯]/g) || []).length
+  const syl = (w.replace(/[぀-ヿ㐀-鿿가-힯]/g, '').toLowerCase().match(/[aeiouyáàâäãåéèêëíìîïóòôöõúùûüæœ]+/g) || []).length
+  const rest = /[.!?…]$/.test(w) ? 1.2 : /[,;:—-]$/.test(w) ? 0.6 : 0
+  return Math.max(1, syl + cjk * 1.4) + (w.length > 7 ? 0.4 : 0) + rest
+}
+
 function build(ly: Lyrics): Item[] {
   const out: Item[] = []
   const L = ly.lines
   if (ly.synced && L[0] && L[0].t > GAP) out.push({ kind: 'gap', from: 0, to: L[0].t })
   L.forEach((l, i) => {
     const next = L[i + 1]?.t ?? l.t + 6000
+    if (ly.synced && /^[\s♪♫🎵🎶-]*$/.test(l.text)) { out.push({ kind: 'gap', from: l.t, to: next }); return } // a line that is only a note is a break marker: shown while it plays, gone after
     const chars = l.text.length || 1
-    const sung = Math.min(next - l.t, Math.max(2600, chars * 140)) // how long the line is really sung, the rest is a pause
+    const sung = Math.min(next - l.t - 60, Math.max(4000, chars * 200)) // the fill runs almost until the next line starts, so a line is full just as the next one begins // how long the line is really sung, the rest is a pause
     const bg = /^\(.*\)$/.test(l.text.trim())
     const parts = l.text.split(/\s+/).filter(Boolean)
-    const weights = parts.map((w) => w.length + 1.5)
+    const weights = parts.map(wordWeight)
     const sum = weights.reduce((a, b) => a + b, 0) || 1
     let acc = l.t
     const words = parts.map((text, k) => { const d = (sung * weights[k]) / sum; const w = { text, from: acc, to: acc + d }; acc += d; return w })
@@ -55,32 +65,49 @@ export default function LyricLines({ ly, playing, onSeek, size, offset = 0, tran
     let lastF: string[] = []
     let lastG = ''
     let lastPos = -1
+    let shown = 0
     // our own eased scroll to the active line (the browser's smooth scroll restarts at every line change and feels steppy)
     let scroller: HTMLElement | null = el.parentElement
     while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
     let target: HTMLElement | undefined
     let glideRaf = 0
-    let glideAt = 0
+    let from = 0
+    let t0 = 0
+    let dur = 400
+    // fixed-length ease-in-out tween per line change; the end point is re-measured every frame so layout changes can't leave it off-centre
     const glideStep = (now: number) => {
       if (!scroller || !target) { glideRaf = 0; return }
-      const dt = Math.min(50, now - glideAt)
-      glideAt = now
       const box = scroller.getBoundingClientRect()
       const r = target.getBoundingClientRect()
+      const lastBox = rows[rows.length - 1]?.getBoundingClientRect() // near the end, stop once the last line sits near the bottom instead of dragging it up to the middle
+      const stop = lastBox ? scroller.scrollTop + lastBox.bottom - box.bottom + box.height * 0.14 : Infinity
+      const need = Math.min(scroller.scrollTop + r.top + r.height / 2 - (box.top + box.height / 2), Math.max(stop, 0))
+      const k = dur ? Math.max(0, Math.min(1, (now - t0) / dur)) : 1
+      const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2
+      scroller.scrollTop = from + (need - from) * e
+      glideRaf = k < 1 ? requestAnimationFrame(glideStep) : 0
+    }
+    const glide = (row?: HTMLElement) => {
+      target = row
+      if (!row || !scroller) return
+      const box = scroller.getBoundingClientRect()
+      const r = row.getBoundingClientRect()
       const d = r.top + r.height / 2 - (box.top + box.height / 2)
-      if (Math.abs(d) < 0.5) { glideRaf = 0; return }
-      if (Math.abs(d) > scroller.clientHeight) scroller.scrollTop += d - Math.sign(d) * scroller.clientHeight * 0.5 // a long way (opening the page, a seek): jump most of it, glide the rest
-      else scroller.scrollTop += d * (1 - Math.exp(-dt / 220))
+      from = scroller.scrollTop
+      t0 = performance.now()
+      dur = Math.abs(d) > scroller.clientHeight ? 0 : Math.max(220, Math.min(520, 320 + Math.abs(d) * 0.3)) // a seek or first open jumps straight there
+      cancelAnimationFrame(glideRaf)
       glideRaf = requestAnimationFrame(glideStep)
     }
-    const glide = (row?: HTMLElement) => { target = row; if (row && !glideRaf) { glideAt = performance.now(); glideRaf = requestAnimationFrame(glideStep) } }
     const tick = () => {
       raf = requestAnimationFrame(tick)
       if (document.hidden) return // nothing to animate while the window is hidden
       const p = posStore.get().positionMs
       const now = performance.now()
       if (p !== lastMs) { lastMs = p; stamp = now }
-      const pos = lastMs + (playRef.current ? Math.min(now - stamp, 400) : 0) - offRef.current
+      let pos = lastMs + (playRef.current ? Math.min(now - stamp, 400) : 0) - offRef.current
+      if (playRef.current && pos < shown && shown - pos < 200) pos = shown // small backwards jitter from the player's ~4 updates a second: hold still
+      shown = pos
       if (Math.abs(pos - lastPos) < 8 && active.current >= 0) return // paused: nothing changed since the last frame
       lastPos = pos
       // the active item: the last one that has started
