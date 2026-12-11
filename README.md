@@ -94,4 +94,4 @@ Tauri v2 · React + TypeScript + Vite · Rust (audio, media lookups, downloads, 
 
 ## Status
 
-Personal project, built in the open. No license has been chosen yet, so all rights are reserved for now. CI (`.github/workflows/ci.yml`) builds the frontend and runs the Rust tests on every push.
+Personal project, built in the open. Released under the [MIT license](LICENSE). CI (`.github/workflows/ci.yml`) builds the frontend and runs the Rust tests on every push.
