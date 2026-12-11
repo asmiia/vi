@@ -339,7 +339,7 @@ output { font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: 13p
 .homebtn:active { transform: scale(.95); }
 .tc form { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 8px 0 16px; border-radius: 999px; background: var(--surface); color: var(--ink-2); transition: background .12s, box-shadow .12s; }
 .tc form:hover { background: var(--surface-2); }
-.tc form:focus-within { box-shadow: 0 0 0 2px var(--ink); color: var(--ink); }
+.tc form:focus-within { box-shadow: none; background: color-mix(in srgb, var(--ink) 12%, var(--solid)); color: var(--ink); }
 .tc form input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: var(--ink); font-size: 15px; }
 .tc form input::placeholder { color: var(--ink-2); }
 .tc .clear { width: 32px; height: 32px; }
@@ -1467,3 +1467,73 @@ html.vi-mesh .app::before { background: radial-gradient(60vw 60vh at 15% 20%, co
 
 /* a waiting note only exists while its break is playing: before and after it, it collapses away completely */
 .lygap:not([data-state='on']) { max-height: 0 !important; opacity: 0 !important; padding: 0 !important; margin: 0 !important; overflow: hidden !important; }
+
+/* mini player v2: blurred cover backdrop, big cover on the left, title / lyric line / controls on the right */
+.mini { position: relative; grid-template-rows: auto 1fr auto; gap: 4px; padding: 4px 14px 10px; background: #0b0b0e; color: #fff; }
+.mini-bg { position: absolute; inset: -20px; z-index: 0; background: var(--cover) center / cover; filter: blur(34px) saturate(1.8) brightness(.55); transform: scale(1.2); transition: background-image .6s; animation: nf-fade .8s ease backwards; }
+.mini > *:not(.mini-bg) { position: relative; z-index: 1; }
+.mini-top { opacity: 0; transition: opacity .2s; color: rgba(255, 255, 255, .8); }
+.mini:hover .mini-top, .mini:focus-within .mini-top { opacity: 1; }
+.mini-btns button { color: rgba(255, 255, 255, .85); }
+.mini-btns button:hover { background: rgba(255, 255, 255, .16); color: #fff; }
+.mini-main { display: flex; align-items: center; gap: 16px; min-height: 0; margin-top: -22px; }
+.mini-art { width: clamp(84px, 30vh, 130px); aspect-ratio: 1; flex: none; border-radius: 10px; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); transition: transform .4s cubic-bezier(.2, .8, .2, 1); }
+.mini-art.playing { transform: scale(1.02); }
+.mini-side { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.mini-meta { display: grid; gap: 1px; min-width: 0; }
+.mini-meta b { font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
+.mini-meta span { color: rgba(255, 255, 255, .7); }
+.mini-ly { margin: 4px 0 0; font-size: 12.5px; font-weight: 600; color: rgba(255, 255, 255, .9); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: nf-rise .35s ease both; }
+.mini-ctl { justify-content: flex-start; gap: 6px; }
+.mini-ctl .icon { color: rgba(255, 255, 255, .85); }
+.mini-ctl .icon.lit { color: #fff; }
+.mini-ctl .icon.heart.on { color: #ff5c8a; }
+.mini-ctl .pp { width: 38px; height: 38px; background: #fff; color: #000; transition: transform .15s; will-change: transform; }
+.mini-ctl .pp:hover { transform: scale(1.08); }
+.mini .mini-seek { color: rgba(255, 255, 255, .8); }
+@media (max-width: 380px) { .mini-ly { display: none; } .mini-art { width: 72px; } }
+
+/* mini player v3: one slim capsule row. The seek line runs along the bottom edge, the window buttons appear on hover */
+.mini { display: block; padding: 0; }
+.mini-top { position: absolute; top: 4px; right: 6px; z-index: 3; gap: 4px; background: rgba(0, 0, 0, .45); backdrop-filter: blur(8px); border-radius: 8px; padding: 1px 2px; }
+.mini-top > span:first-child { display: none; }
+.mini-main { height: 100%; margin: 0; padding: 8px 14px 10px; gap: 12px; }
+.mini-art { width: auto; height: 100%; max-height: 64px; aspect-ratio: 1; border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, .45); }
+.mini-art.playing { transform: none; }
+.mini-meta { flex: 1; min-width: 0; align-self: center; }
+.mini-meta b { font-size: 14px; }
+.mini-meta span { font-size: 12px; }
+.mini-meta:has(.mini-ly) > span:not(.mini-ly) { display: none; }
+.mini-ly { margin: 0; font-size: 12px; color: rgba(255, 255, 255, .78); }
+.mini-ctl { gap: 2px; flex: none; }
+.mini-ctl .pp { width: 34px; height: 34px; }
+.mini-ctl .icon { width: 30px; height: 30px; display: grid; place-items: center; }
+.mini .mini-seek { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; margin: 0; height: 12px; display: flex !important; align-items: flex-end; }
+.mini .mini-seek time { display: none; }
+.mini .mini-seek input { width: 100%; height: 3px; margin: 0; border-radius: 0; transition: height .15s; }
+.mini:hover .mini-seek input { height: 6px; }
+.mini .mini-seek input::-webkit-slider-thumb { opacity: 0; }
+@media (max-width: 380px) { .mini-ctl .heart { display: none; } }
+
+/* mini v3 fixes: cover and controls sized explicitly and centred, seek line floats inside the card */
+.mini { border-radius: 0; }
+.mini-main { display: flex; align-items: center; height: 100%; padding: 0 16px 6px 14px; gap: 14px; box-sizing: border-box; }
+.mini-art { width: 60px; height: 60px; max-height: none; aspect-ratio: auto; flex: none; border-radius: 10px; }
+.mini-art img, .mini-art .ph { width: 100%; height: 100%; }
+.mini-meta b { font-size: 15px; }
+.mini-meta span, .mini-ly { font-size: 12.5px; }
+.mini-ctl { gap: 4px; }
+.mini-ctl .icon { width: 32px; height: 32px; }
+.mini-ctl .pp { width: 40px; height: 40px; }
+.mini .mini-seek { left: 14px; right: 14px; bottom: 7px; height: 14px; }
+.mini .mini-seek input { height: 4px; border-radius: 4px; }
+.mini:hover .mini-seek input { height: 6px; }
+.mini > .mini-top, .mini > .mini-seek { position: absolute; }
+.mini > .mini-main { position: relative; }
+
+/* mini player: nothing selectable, no scrollbars, a drag strip instead of window buttons */
+html:has(.mini), html:has(.mini) body { overflow: hidden; }
+.mini, .mini * { user-select: none; -webkit-user-select: none; }
+.mini { height: 100vh; overflow: hidden; }
+.mini > .mini-drag { position: absolute; inset: 0; z-index: 0; }
+.mini-meta, .mini-art { pointer-events: none; }

@@ -36,7 +36,7 @@ import { dedupe } from './dedupe'
 import { matchOnYouTube } from './spotifyMatch'
 import ProfilePage from './ProfilePage'
 import PlayerBar, { MiniSeek, type Repeat } from './PlayerBar'
-import { LyricsPreview, LyricsView } from './LyricsPage'
+import { LyricsPreview, LyricsView, MiniLyric } from './LyricsPage'
 import { defaults, loadSettings, saveSettings, type Settings } from './settings'
 import { albumKey, load, mainArtist, posStore, save, slim, trackKey as key, uid, type Playlist, type SavedAlbum } from './store'
 import { I, IC } from './icons'
@@ -825,8 +825,8 @@ export default function App() {
         if (await w.isFullscreen()) await w.setFullscreen(false)
         const sz = await w.innerSize(); const f = await w.scaleFactor()
         miniPrev.current = { w: sz.width / f, h: sz.height / f }
-        await w.setMinSize(new LogicalSize(320, 180))
-        await w.setSize(new LogicalSize(380, 204))
+        await w.setMinSize(new LogicalSize(330, 76))
+        await w.setSize(new LogicalSize(440, 96))
         await w.setAlwaysOnTop(true)
         setMini(true)
       } else {
@@ -1270,27 +1270,25 @@ export default function App() {
     </>
   )
 
+  useEffect(() => {
+    if (!isTauri || !mini) return
+    const un = listen('vi-reopen', () => { void toggleMini() })
+    return () => { void un.then((f) => f()) }
+  }, [mini]) // eslint-disable-line react-hooks/exhaustive-deps
   if (mini) {
     return (
       <div className="mini">
-        <div className="mini-top" data-tauri-drag-region>
-          <span data-tauri-drag-region>Vi</span>
-          <span className="mini-btns">
-            <button aria-label="Back to the full app" title="Back to the full app" onClick={toggleMini}><I d={IC.full} size={16} /></button>
-            {isTauri && <button aria-label="Close" title="Close" onClick={() => getCurrentWindow().close()}><I d={IC.x} size={16} /></button>}
-          </span>
-        </div>
-        <div className="mini-body">
-          <div className="mini-art">{now ? <Art t={now} /> : <div className="ph blank"><I d={IC.note} size={28} /></div>}</div>
-          <div className="mini-meta"><b>{now?.title ?? 'Nothing playing'}</b><span>{now?.artist ?? ''}</span></div>
-          <button className={'icon heart' + (now && likedSet.has(key(now)) ? ' on' : '')} aria-label="Like" disabled={!now} onClick={() => now && toggleLike(now)}><I d={IC.heart} size={20} /></button>
-        </div>
-        <div className="mini-ctl">
-          <button className={'icon' + (shuffle ? ' lit' : '')} aria-label="Shuffle" onClick={() => setShuffle((s) => !s)}><I d={IC.shuffle} size={18} /></button>
-          <button className="icon" aria-label="Previous" onClick={() => step(-1)} disabled={!now}><I d={IC.prev} size={22} /></button>
-          <button className="pp" aria-label={playing ? 'Pause' : 'Play'} onClick={toggle} disabled={!now}>{starting ? <span className="spin" /> : <I d={playing ? IC.pause : IC.play} size={20} />}</button>
-          <button className="icon" aria-label="Next" onClick={() => step(1)} disabled={!now}><I d={IC.next} size={22} /></button>
-          <button className={'icon' + (repeat !== 'off' ? ' lit' : '')} aria-label="Repeat" onClick={() => setRepeat((r) => (r === 'off' ? 'all' : r === 'all' ? 'one' : 'off'))}><I d={IC.repeat} size={18} /></button>
+        <div className="mini-bg" aria-hidden style={{ '--cover': now?.art ? `url("${img(now.art)}")` : 'none' } as CSSProperties} />
+        <div className="mini-drag" data-tauri-drag-region />
+        <div className="mini-main" data-tauri-drag-region>
+          <div className={'mini-art' + (playing ? ' playing' : '')}>{now ? <Art t={now} /> : <div className="ph blank"><I d={IC.note} size={22} /></div>}</div>
+          <div className="mini-meta"><b>{now?.title ?? 'Nothing playing'}</b><span>{now?.artist ?? ''}</span>{now && <MiniLyric track={now} />}</div>
+          <div className="mini-ctl">
+            <button className={'icon heart' + (now && likedSet.has(key(now)) ? ' on' : '')} aria-label="Like" disabled={!now} onClick={() => now && toggleLike(now)}><I d={IC.heart} size={17} /></button>
+            <button className="icon" aria-label="Previous" onClick={() => step(-1)} disabled={!now}><I d={IC.prev} size={20} /></button>
+            <button className="pp" aria-label={playing ? 'Pause' : 'Play'} onClick={toggle} disabled={!now}>{starting ? <span className="spin" /> : <I d={playing ? IC.pause : IC.play} size={18} />}</button>
+            <button className="icon" aria-label="Next" onClick={() => step(1)} disabled={!now}><I d={IC.next} size={20} /></button>
+          </div>
         </div>
         <MiniSeek disabled={!now} onSeek={seek} />
       </div>

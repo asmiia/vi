@@ -108,3 +108,13 @@ export function LyricsPreview({ track, onOpen, hide }: { track: Track; onOpen: (
     </div></div>
   )
 }
+
+/** One line of the song's lyrics (the one being sung), for the mini player. */
+export function MiniLyric({ track }: { track: Track }) {
+  const ly = useLyrics(track)
+  const { positionMs } = usePos()
+  if (!ly || !ly.synced) return null
+  const i = activeIndex(ly.lines, positionMs)
+  const text = i >= 0 ? ly.lines[i].text : ''
+  return <p className="mini-ly" key={i}>{text || '♪'}</p>
+}
