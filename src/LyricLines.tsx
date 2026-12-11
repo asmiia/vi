@@ -21,7 +21,7 @@ function build(ly: Lyrics): Item[] {
   L.forEach((l, i) => {
     const next = L[i + 1]?.t ?? l.t + 6000
     const chars = l.text.length || 1
-    const sung = Math.min(next - l.t, Math.max(1800, chars * 85)) // how long the line is really sung, the rest is a pause
+    const sung = Math.min(next - l.t, Math.max(2600, chars * 140)) // how long the line is really sung, the rest is a pause
     const bg = /^\(.*\)$/.test(l.text.trim())
     const parts = l.text.split(/\s+/).filter(Boolean)
     const weights = parts.map((w) => w.length + 1.5)
@@ -55,6 +55,25 @@ export default function LyricLines({ ly, playing, onSeek, size, offset = 0, tran
     let lastF: string[] = []
     let lastG = ''
     let lastPos = -1
+    // our own eased scroll to the active line (the browser's smooth scroll restarts at every line change and feels steppy)
+    let scroller: HTMLElement | null = el.parentElement
+    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
+    let target: HTMLElement | undefined
+    let glideRaf = 0
+    let glideAt = 0
+    const glideStep = (now: number) => {
+      if (!scroller || !target) { glideRaf = 0; return }
+      const dt = Math.min(50, now - glideAt)
+      glideAt = now
+      const box = scroller.getBoundingClientRect()
+      const r = target.getBoundingClientRect()
+      const d = r.top + r.height / 2 - (box.top + box.height / 2)
+      if (Math.abs(d) < 0.5) { glideRaf = 0; return }
+      if (Math.abs(d) > scroller.clientHeight) scroller.scrollTop += d - Math.sign(d) * scroller.clientHeight * 0.5 // a long way (opening the page, a seek): jump most of it, glide the rest
+      else scroller.scrollTop += d * (1 - Math.exp(-dt / 220))
+      glideRaf = requestAnimationFrame(glideStep)
+    }
+    const glide = (row?: HTMLElement) => { target = row; if (row && !glideRaf) { glideAt = performance.now(); glideRaf = requestAnimationFrame(glideStep) } }
     const tick = () => {
       raf = requestAnimationFrame(tick)
       if (document.hidden) return // nothing to animate while the window is hidden
@@ -79,7 +98,7 @@ export default function LyricLines({ ly, playing, onSeek, size, offset = 0, tran
           r.dataset.state = d === 0 ? 'on' : d < 0 ? 'past' : 'next'
           r.style.setProperty('--d', String(Math.min(Math.abs(d), 4)))
         })
-        rows[a]?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+        glide(rows[a])
         wordEls = [...(rows[a]?.querySelectorAll<HTMLElement>('[data-w]') ?? [])]
         lastF = []
         lastG = ''
@@ -99,7 +118,7 @@ export default function LyricLines({ ly, playing, onSeek, size, offset = 0, tran
       }
     }
     tick()
-    return () => cancelAnimationFrame(raf)
+    return () => { cancelAnimationFrame(raf); cancelAnimationFrame(glideRaf) }
   }, [items, ly.synced])
 
   if (!ly.synced) {

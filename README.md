@@ -26,7 +26,7 @@
 - Search results from different sources sit in one list, each with a small source icon, and duplicates are merged.
 
 **Playback**
-- Real **crossfade** (songs overlap), preload of the next song, autoplay of similar songs, and a **wavy seek bar**.
+- Real **crossfade** (songs overlap), preload of the next song, autoplay of similar songs.
 - **Mini player** and fullscreen mode. Windows media keys and the system media overlay work.
 - Optional **music video** view: the official video plays in sync with the song's own audio.
 - **Discord Rich Presence**.

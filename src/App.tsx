@@ -34,6 +34,7 @@ import { useArtistBanner, useArtistImages } from './artistImages'
 import { img } from './imgcache'
 import { dedupe } from './dedupe'
 import { matchOnYouTube } from './spotifyMatch'
+import ProfilePage from './ProfilePage'
 import PlayerBar, { MiniSeek, type Repeat } from './PlayerBar'
 import { LyricsPreview, LyricsView } from './LyricsPage'
 import { defaults, loadSettings, saveSettings, type Settings } from './settings'
@@ -44,7 +45,7 @@ import { Anon, Art, CardShelf, DjLogo, COLORS, ProvIcon, Danger, Shelf, dominant
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e)) // Rust commands reject with plain strings
 
 /** One page of the app, so the back/forward buttons can return to it. */
-interface View { searched: boolean; q: string; listTitle: string | null; results: Track[]; sources: boolean; settings: boolean; plId: string | null; artist: string | null; disco: boolean }
+interface View { searched: boolean; q: string; listTitle: string | null; results: Track[]; sources: boolean; settings: boolean; profile?: boolean; plId: string | null; artist: string | null; disco: boolean }
 
 const HISTORY = 'vinyl.history'
 const LIKED = 'vinyl.liked'
@@ -87,6 +88,8 @@ export default function App() {
   const [err, setErr] = useState('')
   const [settings, setSettings] = useState<Settings>(loadSettings)
   const [showSettings, setShowSettings] = useState(false)
+  const [moreProfile, setMoreProfile] = useState(false)
+  const [showProfile, setShowProfile] = useState(false) // the profile page lives under the settings flag, so every other page clears it for free
   const [showImport, setShowImport] = useState(false)
   const [sections, setSections] = useState<Section[]>(demo ? demoSections : load<Section[]>(HOME, []))
   const [listTitle, setListTitle] = useState<string | null>(null) // title when a shelf's "Show all" is open
@@ -259,7 +262,7 @@ export default function App() {
           { line: true, label: '', onClick: () => {} },
           { label: 'Select all', onClick: () => field.select() },
         ] })
-      } else if (import.meta.env.PROD) e.preventDefault() // the installed app has no browser menu ("Inspect"...)
+      } else e.preventDefault() // never the browser's own menu (Back, Print, Inspect...); F12 still opens the dev tools
     }
     addEventListener('contextmenu', onCtx)
     return () => removeEventListener('contextmenu', onCtx)
@@ -496,7 +499,7 @@ export default function App() {
   }
 
   // ---------- navigation (back / forward) ----------
-  const snap = (): View => ({ searched, q, listTitle, results, sources, settings: showSettings, plId, artist, disco })
+  const snap = (): View => ({ searched, q, listTitle, results, sources, settings: showSettings, profile: showProfile, plId, artist, disco })
   const apply = (v: Partial<View>) => {
     setLyricsOpen(false)
     if (v.q !== undefined) { prevQ.current = v.q; setQ(v.q) } // keeps restoring a page from re-triggering the live search
@@ -508,6 +511,7 @@ export default function App() {
     if (v.plId !== undefined) setPlId(v.plId)
     if (v.artist !== undefined) setArtist(v.artist)
     setDisco(v.disco ?? false)
+    setShowProfile(v.profile ?? false)
   }
   const visit = (v: Partial<View>) => { setBack((b) => [...b, snap()].slice(-30)); setFwd([]); apply(v) }
   const goBack = () => { const v = back[back.length - 1]; if (!v) return; setBack(back.slice(0, -1)); setFwd((f) => [snap(), ...f]); apply(v) }
@@ -1325,13 +1329,18 @@ export default function App() {
             {q && <button type="button" className="icon clear" aria-label="Clear" onClick={() => { setQ(''); searchRef.current?.focus() }}><I d={IC.x} size={18} /></button>}
           </form>
         </div>
+        <div className="tr">
+          <button className={'avatar' + (showSettings && showProfile ? ' on' : '')} title={settings.profileName} aria-label="Profile" onClick={() => visit({ settings: true, profile: true })}>
+            {settings.profileImg ? <img src={settings.profileImg} alt="" /> : <I d={IC.user} size={20} />}
+          </button>
         {isTauri ? (
           <div className="wc">
             <button aria-label="Minimize" onClick={() => getCurrentWindow().minimize()}><svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 5h10" stroke="currentColor" /></svg></button>
             <button aria-label="Maximize" onClick={() => getCurrentWindow().toggleMaximize()}><svg width="10" height="10" viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9" fill="none" stroke="currentColor" /></svg></button>
             <button className="x" aria-label="Close" onClick={() => getCurrentWindow().close()}><svg width="10" height="10" viewBox="0 0 10 10"><path d="m0 0 10 10M10 0 0 10" stroke="currentColor" /></svg></button>
           </div>
-        ) : <div />}
+        ) : null}
+        </div>
       </header>
       <div className="bg" style={settings.dynamic && now?.art ? { backgroundImage: `url("${now.art}")` } : undefined} />
 
@@ -1340,7 +1349,7 @@ export default function App() {
           <button className={isHome ? 'on' : ''} onClick={goHome}><I d={IC.home} /><span>Home</span></button>
           <button className={sources && !showSettings ? 'on' : ''} onClick={() => visit({ sources: true, settings: false, plId: null, artist: null })}><I d={IC.plug} /><span>Plugins</span></button>
           <button onClick={() => setShowImport(true)}><I d={IC.plusCircle} /><span>Import</span></button>
-          <button className={showSettings ? 'on' : ''} onClick={() => visit({ settings: true })}><I d={IC.gear} /><span>Settings</span></button>
+          <button className={showSettings && !showProfile ? 'on' : ''} onClick={() => visit({ settings: true })}><I d={IC.gear} /><span>Settings</span></button>
         </nav>
         <Library rail={!!settings.rail} onRail={() => set({ rail: !settings.rail })}
           liked={liked} playlists={[...playlists, ...remotePl]} history={history} followed={followed} active={plId}
@@ -1350,14 +1359,29 @@ export default function App() {
       </aside>
 
       <main className="main">
-        {showSettings ? (
+        {showSettings && showProfile ? (
+          <ProfilePage name={settings.profileName} img={settings.profileImg} onName={(profileName) => set({ profileName })} onImg={(profileImg) => set({ profileImg })}
+            line={`${history.length} songs played · ${(() => { const m = Math.round(history.reduce((n, h) => n + (h.durationMs || 0), 0) / 60000); return m >= 120 ? `${Math.round(m / 60)} h` : `${m} min` })()} listened · ${liked.length} liked · ${playlists.length} playlists · ${followed.length} following`}>
+            <div className="actions">
+              <button className="bigplay" aria-label="Play" disabled={!history.length} onClick={() => startPlay(history)}><I d={IC.play} size={26} /></button>
+              <button className={'icon' + (shuffle ? ' lit' : '')} aria-label="Shuffle" title="Shuffle" onClick={() => setShuffle((s) => !s)}><I d={IC.shuffle} size={30} /></button>
+            </div>
+            <h3 className="svh pad">Recently played</h3>
+            {tableFor(history.slice(0, moreProfile ? 10 : 5), { dated: false, remove: false, empty: 'Nothing played yet.' })}
+            {history.length > 5 && <button className="seemore" onClick={() => setMoreProfile((m) => !m)}>{moreProfile ? 'Show less' : 'See more'}</button>}
+            <div className="asections">
+              {topNames.length > 0 && <CardShelf title="Top artists" round items={topNames.map((n) => ({ id: n, title: n, sub: 'Artist', art: topImgs[n] ?? undefined }))} onOpen={(c) => openArtist(c.title)} />}
+              {playlists.length > 0 && <CardShelf title="Playlists" items={playlists.map((p) => ({ id: p.id, title: p.name, sub: `${p.tracks.length} songs`, art: p.tracks[0]?.art ?? p.art }))} onOpen={(c) => openPl(c.id)} />}
+            </div>
+          </ProfilePage>
+        ) : showSettings ? (
           <>
             <h1 className="sh">Settings</h1>
             <SettingsPage
               s={settings} set={set} providers={providers} colors={COLORS} historyCount={history.length}
               onConnect={connect} onDisconnect={disconnect}
               onClearHistory={() => setHistory([])}
-              onReset={() => setSettings((s) => { const n = { ...defaults, spotifyId: s.spotifyId, appleToken: s.appleToken, ytdlpPath: s.ytdlpPath, ytCookies: s.ytCookies }; saveSettings(n); return n })}
+              onReset={() => setSettings((s) => { const n = { ...defaults, profileName: s.profileName, profileImg: s.profileImg, spotifyId: s.spotifyId, appleToken: s.appleToken, ytdlpPath: s.ytdlpPath, ytCookies: s.ytCookies }; saveSettings(n); return n })}
             />
             {err && <p className="serr">{err}</p>}
           </>
@@ -1462,7 +1486,7 @@ export default function App() {
         onLike={() => now && toggleLike(now)} onToggle={toggle} onPrev={() => step(-1)} onNext={() => step(1)} onSeek={seek}
         onShuffle={() => setShuffle((s) => !s)} onRepeat={() => setRepeat((r) => (r === 'off' ? 'all' : r === 'all' ? 'one' : 'off'))}
         onVolume={(v) => set({ volume: v })} onLyrics={() => setLyricsOpen((o) => !o)}
-        onPanel={() => { if (panel && qmode === 'now') setPanel(false); else { setQmode('now'); setPanel(true) } }} dj={settings.dj ? { on: djOn, onClick: djButton } : undefined} djTalk={djTalk} squiggle={settings.squiggle} onMini={toggleMini} onArtist={openArtist} onAlbum={openNowAlbum} queue={panel && qmode === 'queue'} onQueue={() => { if (panel && qmode === 'queue') setPanel(false); else { setQmode('queue'); setPanel(true) } }} onFullscreen={toggleFullscreen}
+        onPanel={() => { if (panel && qmode === 'now') setPanel(false); else { setQmode('now'); setPanel(true) } }} dj={settings.dj ? { on: djOn, onClick: djButton } : undefined} djTalk={djTalk} onMini={toggleMini} onMenu={(e) => now && trackMenu(now, e)} onArtist={openArtist} onAlbum={openNowAlbum} queue={panel && qmode === 'queue'} onQueue={() => { if (panel && qmode === 'queue') setPanel(false); else { setQmode('queue'); setPanel(true) } }} onFullscreen={toggleFullscreen}
       />
     </div>
   )

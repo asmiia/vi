@@ -7,6 +7,7 @@ import { usePos } from './store'
 export type Repeat = 'off' | 'all' | 'one'
 
 interface Props {
+  onMenu?: (e: React.MouseEvent) => void
   now: Track | null
   playing: boolean
   starting?: boolean // a song was chosen and its sound is not here yet
@@ -31,7 +32,6 @@ interface Props {
   onQueue: () => void
   dj?: { on: boolean; onClick: () => void } // shown when the DJ is switched on in Settings
   djTalk?: { title: string } | null // the DJ is speaking
-  squiggle: boolean
   onMini: () => void
   onArtist: (name: string) => void
   onAlbum: () => void
@@ -39,13 +39,13 @@ interface Props {
 }
 
 /** Seek bar: the only part that redraws on every playback tick. */
-function Scrub({ disabled, onSeek, squiggle, playing }: { disabled: boolean; onSeek: (ms: number) => void; squiggle: boolean; playing: boolean }) {
+function Scrub({ disabled, onSeek }: { disabled: boolean; onSeek: (ms: number) => void }) {
   const { positionMs, durationMs } = usePos()
   const pos = Math.min(positionMs, durationMs || 1)
   return (
-    <div className={'scrub' + (squiggle ? ' sq' + (playing ? ' go' : '') : '')}>
+    <div className="scrub">
       <time>{fmt(positionMs)}</time>
-      <span className="scrubw">{squiggle && <i className="sqw" style={{ width: (durationMs ? (pos / durationMs) * 100 : 0) + '%' }} aria-hidden />}
+      <span className="scrubw">
       <input type="range" min={0} max={durationMs || 1} value={pos} disabled={disabled} aria-label="Seek"
         style={{ '--p': (durationMs ? (pos / durationMs) * 100 : 0) + '%' } as CSSProperties} onChange={(e) => onSeek(Number(e.target.value))} /></span>
       <time>{fmt(durationMs)}</time>
@@ -59,7 +59,7 @@ export default memo(function PlayerBar(p: Props) {
   const volIcon = p.volume === 0 ? IC.mute : p.volume < 0.5 ? IC.volLow : IC.vol
   return (
     <footer className="bar">
-      <div className="np">
+      <div className="np" onContextMenu={p.onMenu}>
         {p.djTalk && <div className="thumb big"><DjLogo /></div>}
         {p.djTalk && <div><b>{p.djTalk.title}</b><span>DJ Vi</span></div>}
         {!p.djTalk && now && <div className="thumb big"><Art t={now} /></div>}
@@ -77,7 +77,7 @@ export default memo(function PlayerBar(p: Props) {
             <I d={IC.repeat} size={20} />{p.repeat === 'one' && <i>1</i>}
           </button>
         </div>
-        <Scrub disabled={!now} onSeek={p.onSeek} squiggle={p.squiggle} playing={p.playing} />
+        <Scrub disabled={!now} onSeek={p.onSeek} />
       </div>
 
       <div className="end">
@@ -85,9 +85,13 @@ export default memo(function PlayerBar(p: Props) {
         <button className={'icon' + (p.lyrics ? ' lit' : '')} title="Lyrics" aria-label="Lyrics" onClick={p.onLyrics}><I d={IC.mic} size={20} /></button>
         <button className={'icon' + (p.queue ? ' lit' : '')} title="Queue" aria-label="Queue" onClick={p.onQueue}><I d={IC.queue} size={20} /></button>
         <button className={'icon' + (p.panel ? ' lit' : '')} title="Now playing view" aria-label="Now playing view" onClick={p.onPanel}><I d={IC.np} size={20} /></button>
-        <button className="icon" aria-label={p.volume === 0 ? 'Unmute' : 'Mute'} onClick={() => p.onVolume(p.volume === 0 ? 0.7 : 0)}><I d={volIcon} size={20} /></button>
-        <input className="vol" type="range" min={0} max={1} step={0.01} value={p.volume} aria-label="Volume"
-          style={{ '--p': p.volume * 100 + '%' } as CSSProperties} onChange={(e) => p.onVolume(Number(e.target.value))} />
+        <div className="volw" onWheel={(e) => p.onVolume(Math.max(0, Math.min(1, p.volume - Math.sign(e.deltaY) * 0.05)))}>
+          <button className="icon" aria-label={p.volume === 0 ? 'Unmute' : 'Mute'} title="Volume" onClick={() => p.onVolume(p.volume === 0 ? 0.7 : 0)}><I d={volIcon} size={20} /></button>
+          <div className="volpop"><div>
+            <input className="vol" type="range" min={0} max={1} step={0.01} value={p.volume} aria-label="Volume"
+              style={{ '--p': p.volume * 100 + '%' } as CSSProperties} onChange={(e) => p.onVolume(Number(e.target.value))} />
+          </div></div>
+        </div>
         <button className="icon" title="Mini player" aria-label="Mini player" onClick={p.onMini}><I d={IC.mini} size={20} /></button>
         <button className={'icon' + (p.fullscreen ? ' lit' : '')} title="Fullscreen" aria-label="Fullscreen" onClick={p.onFullscreen}><I d={IC.full} size={20} /></button>
       </div>

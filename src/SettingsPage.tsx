@@ -84,7 +84,6 @@ export default function Settings({ s, set, providers, colors, historyCount, onCo
           <input className="slider" type="range" min={0} max={100} value={s.bg} style={{ '--p': s.bg + '%' } as CSSProperties}
             onChange={(e) => set({ bg: Number(e.target.value) })} disabled={!s.dynamic} />
         </Row>
-        <Row title="Wavy seek bar" hint="The played part of the seek bar waves while a song plays"><Switch on={s.squiggle} set={(squiggle) => set({ squiggle })} /></Row>
         <Row title="Compact lists" hint="Tighter rows, more songs on screen"><Switch on={s.compact} set={(compact) => set({ compact })} /></Row>
         <Row title="Reduce motion" hint="Turn off animations and transitions"><Switch on={s.reduceMotion} set={(reduceMotion) => set({ reduceMotion })} /></Row>
         <Row title="Font" hint="Any font installed on your computer works under Other">

@@ -19,6 +19,14 @@ const BLURB: Record<string, string> = {
   spotify: 'Stream your Spotify account (Premium) and use your library.', apple: 'Stream Apple Music with your MusicKit developer token.', local: 'Play audio files from your computer with the equalizer.',
 }
 
+/** A plugin's icon and tint by kind, so themes, music sources and tools are told apart at a glance. */
+const KIND: Record<string, { d: ReactNode; hue: string }> = {
+  Theme: { d: IC.palette, hue: '#7a5ea8' },
+  Music: { d: IC.radio, hue: '#2f8a80' },
+  Tool: { d: IC.terminal, hue: '#52759c' },
+}
+const kindIcon = (kind: string) => <div className="pico alt"><I d={(KIND[kind] ?? { d: IC.plug }).d} size={22} /></div>
+
 /** The plugin directory: built-in plugins, installed plugins and the bundled catalog, in one searchable grid. */
 export default function PluginDirectory({ providers, onConnect, onDisconnect }: Props) {
   const [q, setQ] = useState('')
@@ -113,7 +121,7 @@ export default function PluginDirectory({ providers, onConnect, onDisconnect }: 
     const info = pluginInfo.find((p) => p.id === c.id)
     list.push({ key: c.id, name: c.name, installed: !!info, tab: c.kind === 'Theme' ? 'themes' : 'extensions', el: () => (
       <PluginCard
-        icon={<div className="pico alt"><I d={IC.plug} size={22} /></div>} name={c.name} tag={c.kind} author={c.author} desc={c.description}
+        icon={kindIcon(c.kind)} hue={KIND[c.kind]?.hue} name={c.name} tag={c.kind} author={c.author} desc={c.description}
         error={info?.error}
         meta={info ? <span className="pinstalled"><I d={IC.check} size={14} /> Installed</span> : <Perms list={c.permissions} compact />}
         actions={info ? managing(info) : <button className="btn pri" disabled={!isTauri || busy === c.id} onClick={() => install(c)}>{busy === c.id ? 'Installing…' : 'Install'}</button>}

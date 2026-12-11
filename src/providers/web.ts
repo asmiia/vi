@@ -137,6 +137,12 @@ export function webProvider(id: 'youtube' | 'soundcloud', name: string): Provide
     let s: Stream
     try { s = await rust<Stream>('yt_stream', { uri: t.uri, ...opts() }) } catch (e) { if (live()) loading = false; throw friendly(e) }
     if (!live()) return
+    // SoundCloud streaming playlists stall too often through hls.js: fetch the song whole (a few seconds, then it is cached) and play the file
+    if (s.hls && t.uri.startsWith('sc|')) {
+      stage = 'downloading the song'
+      s = await rust<Stream>('sc_file', { uri: t.uri }).catch(() => s)
+      if (!live()) return
+    }
     stage = 'preparing the player'
     hls?.destroy()
     hls = undefined
@@ -295,7 +301,9 @@ export function webProvider(id: 'youtube' | 'soundcloud', name: string): Provide
         void alignPicture(t, my, el, vs, url)
       } catch (e) { gone(); throw e }
     } catch (e) {
-      if (my === seq) window.dispatchEvent(new CustomEvent('vi-note', { detail: 'Music video: ' + (typeof e === 'string' ? e : e instanceof Error ? e.message : 'not available') }))
+      if (my !== seq) return
+      const m = typeof e === 'string' ? e : e instanceof Error ? e.message : ''
+      window.dispatchEvent(new CustomEvent('vi-note', { detail: /no official music video/i.test(m) ? 'No video for this one, showing the cover' : "Couldn't load the video, showing the cover" }))
     }
   }
 

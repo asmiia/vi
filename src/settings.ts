@@ -11,7 +11,6 @@ export interface Settings {
   bg: number // 0-100: how strongly the blurred cover shows behind the UI
   scale: number // UI size in percent (webview zoom on desktop)
   compact: boolean // denser lists
-  squiggle: boolean // the seek bar waves while a song plays
   reduceMotion: boolean
   themeFont: string // key of FONTS in theme.ts
   themeFontCustom: string // a font installed on this computer
@@ -59,14 +58,16 @@ export interface Settings {
   spotifyId: string
   appleToken: string
   ytdlpPath: string // optional full path to yt-dlp; empty = use the auto-installed one
+  profileName: string
+  profileImg: string // data URL of your picture ('' = your initial)
   ytCookies: '' | 'firefox' | 'edge' | 'chrome' | 'brave' // browser whose YouTube cookies yt-dlp may use (fixes the "not a bot" check)
 }
 
 const KEY = 'vinyl.settings'
 export const defaults: Settings = {
-  eq: defaultEq, fx: defaultFx, spotifyFx: false, theme: 'auto', dynamic: true, accent: '', bg: 55, scale: 100, compact: false, squiggle: true, reduceMotion: false, themeFont: 'system', themeFontCustom: '', themeOpacity: 100, themeBlur: 0, themeMesh: false, customCss: '', rail: false, rightW: 340, leftW: 0,
+  eq: defaultEq, fx: defaultFx, spotifyFx: false, theme: 'auto', dynamic: true, accent: '', bg: 55, scale: 100, compact: false, reduceMotion: false, themeFont: 'system', themeFontCustom: '', themeOpacity: 100, themeBlur: 0, themeMesh: false, customCss: '', rail: false, rightW: 340, leftW: 0,
   volume: 0.8, crossfade: 0, autoplay: true, prefetch: true, dj: false, djVoice: '', djEngine: 'system', djKokoro: 'heart', djClarity: 5, djTtsService: 'openai', djElevenKey: '', djTtsModel: '', djTtsVoice: '', djNatural: 'lessac', djEvery: 2, djAi: false, djAiPreset: 'groq', djAiKey: '', djAiModel: '', djAiUrl: '', downloadDir: '', video: true, videoHeight: 720, lyrics: true, lyricsSize: 'medium', lyricsLang: 'en',
-  discord: true, discordId: '1568817512252965044', spotifyId: '', appleToken: '', ytdlpPath: '', ytCookies: '',
+  discord: true, discordId: '1568817512252965044', spotifyId: '', appleToken: '', ytdlpPath: '', ytCookies: '', profileName: 'You', profileImg: '',
 }
 
 export function loadSettings(): Settings {
