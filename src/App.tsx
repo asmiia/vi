@@ -439,6 +439,21 @@ export default function App() {
     if (sp?.connected()) { loadHome(sp); setTimeout(() => void syncSpotify(), 1500) } // library sync after the first paint, not before it
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // tells you once per launch when a newer GitHub release exists (no auto-install: Vi is unsigned)
+  useEffect(() => {
+    if (demo || !isTauri) return
+    void (async () => {
+      try {
+        const { getVersion } = await import('@tauri-apps/api/app')
+        const [rel] = await (await fetch('https://api.github.com/repos/asmiia/vi/releases?per_page=1')).json()
+        const num = (v: string) => v.replace(/^v/, '').split('.').map(Number)
+        const [n, c] = [num(rel.tag_name), num(await getVersion())]
+        const d = n.findIndex((x, k) => x !== c[k])
+        if (d >= 0 && n[d] > c[d]) window.dispatchEvent(new CustomEvent('vi-note', { detail: `Vi ${rel.tag_name} is out: github.com/asmiia/vi/releases` }))
+      } catch { /* offline or rate limited: stay quiet */ }
+    })()
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   const search = async (query = q) => {
     const id = ++searchId.current
     setSources(false)

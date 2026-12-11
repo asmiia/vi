@@ -13,7 +13,7 @@
 **Sources**
 - Search and play from **YouTube / YouTube Music** and **SoundCloud** with no account. Sign in to YouTube (Plugins) for better results.
 - Connect **Spotify** (playback and your library) or **Apple Music** if you have them.
-- **Local files**: add single songs or whole folders. Tags and cover art are read from the files.
+- **Local files**: add single songs or whole folders. Tags and cover art are read from the files, and the library is remembered between launches.
 - **Import playlists** by pasting a Spotify, Apple Music, YouTube or SoundCloud link. Vi matches the songs to a source you pick.
 - **Plugins** can add new sources and change the look. See [docs/PLUGINS.md](docs/PLUGINS.md).
 
@@ -56,6 +56,8 @@
 
 **Your data**
 - Settings, history and library live on your machine. The Settings page has cache controls and a reset.
+- The installed app and `npm run tauri dev` keep separate data, so settings do not carry from one to the other.
+- Once per launch Vi asks GitHub whether a newer release exists and tells you if so. It never installs anything by itself.
 
 ## Screenshots
 
@@ -69,11 +71,11 @@
 
 ## Known problems
 
-- Spotify songs play through Spotify's own player, so the visualizer cannot analyse them (it gets a gentle pulse instead).
-- YouTube sometimes asks anonymous clients to "sign in to confirm you're not a bot". Sign in under Plugins → YouTube if lookups get slow or fail.
-- Some SoundCloud tracks (streaming-only ones) can get stuck loading.
-- Local files are not remembered between launches yet.
-- Windows only for now. macOS and Linux are untested.
+- Spotify songs play through Spotify's own player, so the visualizer cannot analyse them (it gets a gentle pulse instead). Turning on "Effects on Spotify songs" in Settings gives the visualizer and effects real audio.
+- YouTube sometimes asks anonymous clients to "sign in to confirm you're not a bot". Vi tries your browser's login first and then asks you to sign in under Plugins → YouTube.
+- SoundCloud streaming-only songs that stall while playing are downloaded whole and played from disk instead. This takes a few seconds.
+- The Windows installer is not code-signed, so SmartScreen warns on first run (More info → Run anyway).
+- Windows only for now. CI also tries macOS and Linux builds, but nobody has run Vi there.
 
 ## Run it
 
@@ -92,4 +94,4 @@ Tauri v2 · React + TypeScript + Vite · Rust (audio, media lookups, downloads, 
 
 ## Status
 
-Personal project, built in the open. No license has been chosen yet, so all rights are reserved for now.
+Personal project, built in the open. No license has been chosen yet, so all rights are reserved for now. CI (`.github/workflows/ci.yml`) builds the frontend and runs the Rust tests on every push.

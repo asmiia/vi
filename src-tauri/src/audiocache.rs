@@ -12,7 +12,7 @@ use std::{
 use tauri::Manager;
 use tokio::io::AsyncWriteExt;
 
-pub const EXTS: [&str; 5] = ["webm", "m4a", "mp3", "ogg", "mp4"];
+pub const EXTS: [&str; 6] = ["webm", "m4a", "mp3", "ogg", "mp4", "aac"];
 const CAP: u64 = u64::MAX; // unlimited: only "Clear cache" empties it
 const MAX_FILE: u64 = 80 << 20; // a single song bigger than this (a 3 hour mix) is not kept
 

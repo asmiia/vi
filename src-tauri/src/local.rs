@@ -191,15 +191,23 @@ fn read_all(files: &[PathBuf], art_dir: &Path, art_base: &str) -> Vec<Track> {
   out
 }
 
-/// Native folder picker, then a recursive scan. Returns [] if the dialog is cancelled.
+#[derive(Serialize)]
+pub struct Scan {
+  roots: Vec<String>,
+  tracks: Vec<Track>,
+}
+
+/// Native folder/file picker, then a recursive scan. With `paths` (saved from an earlier pick) it skips the dialog and
+/// silently re-reads them, ignoring anything that has since been moved. Returns no tracks if the dialog is cancelled.
 #[tauri::command]
-pub async fn local_scan(app: AppHandle, proxy: State<'_, Proxy>, files: Option<bool>) -> Result<Vec<Track>, String> {
-  // `files: true` picks single songs, otherwise a whole folder
-  let picked: Vec<PathBuf> = if files == Some(true) {
-    let Some(v) = app.dialog().file().add_filter("Audio", &EXTS).blocking_pick_files() else { return Ok(vec![]) };
+pub async fn local_scan(app: AppHandle, proxy: State<'_, Proxy>, files: Option<bool>, paths: Option<Vec<String>>) -> Result<Scan, String> {
+  let picked: Vec<PathBuf> = if let Some(p) = paths {
+    p.into_iter().map(PathBuf::from).filter(|p| p.exists()).collect()
+  } else if files == Some(true) {
+    let Some(v) = app.dialog().file().add_filter("Audio", &EXTS).blocking_pick_files() else { return Ok(Scan { roots: vec![], tracks: vec![] }) };
     v.into_iter().filter_map(|f| f.into_path().ok()).collect()
   } else {
-    let Some(dir) = app.dialog().file().blocking_pick_folder() else { return Ok(vec![]) };
+    let Some(dir) = app.dialog().file().blocking_pick_folder() else { return Ok(Scan { roots: vec![], tracks: vec![] }) };
     vec![dir.into_path().map_err(|e| e.to_string())?]
   };
   let (art_dir, art_base) = (proxy.art_dir(), proxy.art_base());
@@ -207,7 +215,7 @@ pub async fn local_scan(app: AppHandle, proxy: State<'_, Proxy>, files: Option<b
     let mut files = vec![];
     for p in &picked { if p.is_dir() { walk(p, &mut files) } else { files.push(p.clone()) } }
     files.sort();
-    read_all(&files, &art_dir, &art_base)
+    Scan { roots: picked.iter().map(|p| p.to_string_lossy().into_owned()).collect(), tracks: read_all(&files, &art_dir, &art_base) }
   })
   .await
   .map_err(|e| e.to_string())

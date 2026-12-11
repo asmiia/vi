@@ -1642,6 +1642,24 @@ pub async fn yt_stream(app: AppHandle, media: State<'_, Media>, uri: String, bin
   Ok(s)
 }
 
+/// Fallback for a SoundCloud streaming playlist that will not play live: download it whole into the song cache as a plain
+/// .aac / .mp3 and hand back that file. Slower to start (a few seconds) but it cannot stall on a segment mid-song.
+#[tauri::command]
+pub async fn sc_file(app: AppHandle, media: State<'_, Media>, uri: String) -> Result<Stream, String> {
+  if !uri.starts_with("sc|") { return Err("not a SoundCloud song".into()) }
+  let dir = crate::audiocache::dir(&app).ok_or("no cache folder")?;
+  if let Some(name) = crate::audiocache::find(&dir, &uri) { return Ok(Stream { url: format!("cache:{name}"), hls: false }) }
+  let st = media.sc_resolve(&uri).await?;
+  if !st.hls { return Ok(st) }
+  tokio::fs::create_dir_all(&dir).await.map_err(|e| e.to_string())?;
+  let stem = crate::audiocache::stem(&uri);
+  let tmp = dir.join(format!("{stem}.part"));
+  let ext = download_hls(&media.http, &st.url, &tmp, &|_| {}).await.inspect_err(|_| { let _ = std::fs::remove_file(&tmp); })?;
+  let name = format!("{stem}.{ext}");
+  tokio::fs::rename(&tmp, dir.join(&name)).await.map_err(|e| e.to_string())?;
+  Ok(Stream { url: format!("cache:{name}"), hls: false })
+}
+
 /// Picture + sound URL of a song's official music video (see `resolve_video`).
 #[tauri::command]
 pub async fn yt_video(app: AppHandle, media: State<'_, Media>, title: String, artist: String, duration_ms: u64, height: u32, store: Option<bool>, bin: Option<String>, cookies: Option<String>) -> Result<Stream, String> {

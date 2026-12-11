@@ -39,6 +39,7 @@ pub fn run() {
       media::yt_prefetch,
       media::yt_video,
       media::yt_forget,
+      media::sc_file,
       media::yt_artist,
       media::dj_line,
       media::download_track,

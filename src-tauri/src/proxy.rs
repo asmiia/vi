@@ -211,6 +211,7 @@ async fn serve_audio(sock: &mut TcpStream, rest: &str, token: &str, dir: &Path, 
     Some("webm") => "audio/webm",
     Some("m4a") | Some("mp4") => "audio/mp4",
     Some("mp3") => "audio/mpeg",
+    Some("aac") => "audio/aac",
     _ => "audio/ogg",
   };
   let partial = range.is_some();

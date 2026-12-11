@@ -7,11 +7,18 @@ export function localProvider(): Provider {
   let cb: (s: PlayerState) => void = () => {}
   let cur: Track | undefined
   const add = (t: Track) => files.set(t.id, t)
+  // what was picked (folders and single files) and what the user removed, so the library survives a restart
+  const read = (k: string): string[] => { try { return JSON.parse(localStorage.getItem(k) ?? '[]') } catch { return [] } }
+  const roots = new Set(read('vi.local.roots'))
+  const skip = new Set(read('vi.local.skip'))
+  const keep = () => { localStorage.setItem('vi.local.roots', JSON.stringify([...roots])); localStorage.setItem('vi.local.skip', JSON.stringify([...skip])) }
+  type Scan = { roots: string[]; tracks: Track[] }
+  const take = (r: Scan) => { r.roots.forEach((x) => roots.add(x)); r.tracks.forEach((t) => { skip.delete(t.id); add(t) }); keep() }
   const base = {
     id: 'local' as const, name: 'Local files',
     connected: () => files.size > 0,
-    removeFile: (id: string) => { files.delete(id) },
-    disconnect: async () => { files.clear(); cur = undefined },
+    removeFile: (id: string) => { files.delete(id); skip.add(id); keep() },
+    disconnect: async () => { files.clear(); roots.clear(); skip.clear(); keep(); cur = undefined },
     home: async () => (files.size ? [{ title: 'Your local files', provider: 'local' as const, tracks: [...files.values()].slice(0, 20) }] : []),
     search: async (q: string) => [...files.values()].filter((t) => `${t.title} ${t.artist}`.toLowerCase().includes(q.toLowerCase())),
     onState: (f: (s: PlayerState) => void) => { cb = f },
@@ -25,8 +32,13 @@ export function localProvider(): Provider {
     }, 400)
     return {
       ...base,
-      connect: async () => { (await rust<Track[]>('local_scan')).forEach(add) },
-      addFiles: async () => { (await rust<Track[]>('local_scan', { files: true })).forEach(add) },
+      init: async () => {
+        if (!roots.size) return
+        const r = await rust<Scan>('local_scan', { paths: [...roots] }).catch(() => undefined)
+        r?.tracks.forEach((t) => { if (!skip.has(t.id)) add(t) })
+      },
+      connect: async () => { take(await rust<Scan>('local_scan')) },
+      addFiles: async () => { take(await rust<Scan>('local_scan', { files: true })) },
       setVolume: (v) => { rust('local_volume', { volume: v }).catch(() => {}) },
       play: async (t) => { cur = t; await rust('local_play', { path: t.uri }) },
       pause: () => rust('local_pause'),

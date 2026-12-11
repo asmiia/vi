@@ -117,6 +117,23 @@ export function webProvider(id: 'youtube' | 'soundcloud', name: string): Provide
         if (k >= 1) { clearInterval(iv); old.pause(); oldHls?.destroy(); old.removeAttribute('src'); old.load() }
       }, 50)
     } else audio.pause() // the previous song stops right away, not when the new one is ready
+    let scTried = false
+    // SoundCloud streaming playlists that stall: fetch the whole song as one file instead and play that
+    const scFile = async () => {
+      if (scTried || !t.uri.startsWith('sc|') || !live()) return false
+      scTried = true
+      window.dispatchEvent(new CustomEvent('vi-note', { detail: 'Streaming stalled, downloading the song instead…' }))
+      try {
+        const f = await rust<Stream>('sc_file', { uri: t.uri })
+        if (!live()) return true
+        hls?.destroy(); hls = undefined
+        audio.src = await rust<string>('proxy_url', { url: f.url })
+        if (startAt > 1) audio.addEventListener('loadedmetadata', () => { audio.currentTime = startAt }, { once: true })
+        if (autoplay) await audio.play()
+        emit()
+        return true
+      } catch { return false }
+    }
     let s: Stream
     try { s = await rust<Stream>('yt_stream', { uri: t.uri, ...opts() }) } catch (e) { if (live()) loading = false; throw friendly(e) }
     if (!live()) return
@@ -134,7 +151,7 @@ export function webProvider(id: 'youtube' | 'soundcloud', name: string): Provide
           if (!d.fatal || hls !== h) return
           if (d.type === H.ErrorTypes.MEDIA_ERROR && tries++ < 2) h.recoverMediaError()
           else if (d.type === H.ErrorTypes.NETWORK_ERROR && tries++ < 2) h.startLoad()
-          else window.dispatchEvent(new CustomEvent('vi-note', { detail: `The stream would not load (${d.details}). Try the song again.` }))
+          else void scFile().then((ok) => { if (!ok) window.dispatchEvent(new CustomEvent('vi-note', { detail: `The stream would not load (${d.details}). Try the song again.` })) })
         })
         h.loadSource(await rust<string>('proxy_url', { url: s.url }).catch(() => s.url)); h.attachMedia(audio) // through the local proxy: no CORS, no hotlink limits
       } else audio.src = await rust<string>('proxy_url', { url: s.url })
@@ -155,6 +172,7 @@ export function webProvider(id: 'youtube' | 'soundcloud', name: string): Provide
     if (autoplay) { // watchdog: still at 0:00 after 12 s -> wake the audio engine and take one fresh stream; if that fails too, say why
       setTimeout(async () => {
         if (!live() || audio.paused || audio.currentTime > 0.3) return
+        if (await scFile()) return
         const why = `audio engine ${eqState()}, ready ${audio.readyState}, network ${audio.networkState}`
         resumeEq()
         if (retries < 1) { retries++; await rust('yt_forget', { uri: t.uri }).catch(() => {}); if (live()) void doPlay(t, ok, startAt, true).catch(() => {}); return }
