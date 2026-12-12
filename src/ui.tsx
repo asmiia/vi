@@ -113,7 +113,7 @@ function useEdges(row: React.RefObject<HTMLDivElement>, deps: unknown[]) {
   return edges
 }
 
-/** One Spotify-style shelf: title, "Show all", and a horizontally scrolling row of cover cards. */
+/** One shelf: title, "Show all", and a horizontally scrolling row of cover cards. */
 export const Shelf = memo(function Shelf({ title, tracks, onPlay, onAll, onHover, onMenu, wide }: { title: string; tracks: Track[]; onPlay: (t: Track) => void; onAll: () => void; wide?: boolean; onHover?: (t: Track | null, around?: Track[]) => void; onMenu?: (t: Track, e: React.MouseEvent) => void }) {
   const row = useRef<HTMLDivElement>(null)
   const go = (d: number) => row.current?.scrollBy({ left: d * row.current.clientWidth * 0.85, behavior: 'smooth' })

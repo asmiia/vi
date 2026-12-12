@@ -14,6 +14,8 @@ import { listen } from '@tauri-apps/api/event'
 import { isTauri, rust } from './native'
 import { setEq, setFx } from './eq'
 import SettingsPage from './SettingsPage'
+import Recap from './Recap'
+import { useListenLog } from './stats'
 import Library from './Library'
 import PlaylistMenu from './PlaylistMenu'
 import PluginDirectory from './PluginDirectory'
@@ -814,6 +816,7 @@ export default function App() {
     if (settings.autoplay) { if (settings.dj && djOn) void djNext(); else step(1) }
   }
 
+  useListenLog(now, playing)
   // mini player: the window shrinks to a small always-on-top card with the cover, controls and seek bar
   const [mini, setMini] = useState(false)
   const miniPrev = useRef<{ w: number; h: number } | null>(null)
@@ -1122,7 +1125,7 @@ export default function App() {
   const startPlay = (ts: Track[]) => ts.length && play(shuffle ? random(ts) : ts[0], ts)
   const when = (ms?: number) => (ms ? new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '—')
 
-  // Spotify-style song table, shared by playlists, "show all" lists and the artist page
+  // Song table, shared by playlists, "show all" lists and the artist page
   const tableFor = (ts: Track[], o: { dated: boolean; remove: boolean; empty: string }) => (
     <div className={'table' + (o.dated ? ' dated' : '')}>
       <div className="row head"><span>#</span><span>Title</span><span className="al">Album</span>{o.dated && <span className="dt">Date added</span>}<span className="d"><I d={IC.clock} size={16} /></span><span /></div>
@@ -1347,6 +1350,7 @@ export default function App() {
               <button className="bigplay" aria-label="Play" disabled={!history.length} onClick={() => startPlay(history)}><I d={IC.play} size={26} /></button>
               <button className={'icon' + (shuffle ? ' lit' : '')} aria-label="Shuffle" title="Shuffle" onClick={() => setShuffle((s) => !s)}><I d={IC.shuffle} size={30} /></button>
             </div>
+            <Recap />
             <h3 className="svh pad">Recently played</h3>
             {tableFor(history.slice(0, moreProfile ? 10 : 5), { dated: false, remove: false, empty: 'Nothing played yet.' })}
             {history.length > 5 && <button className="seemore" onClick={() => setMoreProfile((m) => !m)}>{moreProfile ? 'Show less' : 'See more'}</button>}

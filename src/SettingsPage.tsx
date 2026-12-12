@@ -48,6 +48,8 @@ function Seg<T extends string>({ value, options, set }: { value: T; options: rea
 export default function Settings({ s, set, providers, colors, historyCount, onConnect, onDisconnect, onClearHistory, onReset }: Props) {
   const redirect = isTauri ? 'http://127.0.0.1:8888/callback' : location.origin + '/'
   const [aiTest, setAiTest] = useState('')
+  const [ver, setVer] = useState('')
+  useEffect(() => { if (isTauri) import('@tauri-apps/api/app').then((m) => m.getVersion()).then(setVer).catch(() => {}) }, [])
   const [dlDir, setDlDir] = useState('')
   useEffect(() => { if (isTauri) rust<string>('downloads_dir', { dir: s.downloadDir || null }).then(setDlDir).catch(() => {}) }, [s.downloadDir])
   const [tts, setTts] = useState<{ supported: boolean; engine: boolean; voices: { id: string; label: string; installed: boolean }[] } | null>(null)
@@ -257,7 +259,7 @@ export default function Settings({ s, set, providers, colors, historyCount, onCo
 
       <section>
         <h3>About</h3>
-        <p className="about-t">Vi 0.1.0 · YouTube, SoundCloud, Spotify, Apple Music and local files in one player. Lyrics by LRCLIB.</p>
+        <p className="about-t">Vi{ver ? ' ' + ver : ''} · YouTube, SoundCloud, Spotify, Apple Music and local files in one player. Lyrics by LRCLIB.</p>
       </section>
 
       <section>

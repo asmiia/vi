@@ -31,7 +31,7 @@
   color-scheme: light;
 }
 :root[data-theme='dark'] {
-  /* Spotify-style dark: pure black page, solid #121212 cards, a strong cover-coloured fade at the top of the main card */
+  /* Dark theme: pure black page, solid #121212 cards, a strong cover-coloured fade at the top of the main card */
   --tint: #1ed760;
   --solid: #000;
   --bg-solid: #000;
@@ -695,7 +695,7 @@ button:active:not(:disabled) { transform: scale(.96); }
 .right > * { flex-shrink: 0; }
 .bigvid, .bigart { flex: none; }
 
-/* ---- track list, Spotify style ---- */
+/* ---- track list ---- */
 .table { padding: 0 8px 24px; }
 .row.head { background: color-mix(in srgb, var(--panel) 94%, transparent); text-transform: none; font-size: 14px; letter-spacing: 0; height: 36px; margin-bottom: 4px; }
 .row { height: 56px; }
@@ -916,7 +916,7 @@ button:active:not(:disabled) { transform: scale(.96); }
 .settings { grid-template-columns: minmax(0, 1fr); }
 .settings > * { min-width: 0; }
 .eqp.inline .eqb { min-width: 0; }
-/* Spotify-style menus: solid dark-grey card, small radius, light hover, white selected row */
+/* Menus: solid dark-grey card, small radius, light hover, white selected row */
 .selmenu, .ctxmenu { background: color-mix(in srgb, var(--ink) 16%, var(--solid)); backdrop-filter: none; border: 0; border-radius: 6px; padding: 4px; box-shadow: 0 16px 24px rgba(0, 0, 0, .3), 0 6px 8px rgba(0, 0, 0, .2); }
 .selmenu button, .ctxmenu button { border-radius: 3px; padding: 10px 12px; }
 .selmenu button:hover, .selmenu button:focus-visible, .ctxmenu button:hover:not(:disabled), .ctxmenu button:focus-visible { background: color-mix(in srgb, var(--ink) 10%, transparent); }
@@ -1537,3 +1537,23 @@ html:has(.mini), html:has(.mini) body { overflow: hidden; }
 .mini { height: 100vh; overflow: hidden; }
 .mini > .mini-drag { position: absolute; inset: 0; z-index: 0; }
 .mini-meta, .mini-art { pointer-events: none; }
+
+/* your year in music */
+.rcp { margin: 8px 24px 28px; padding: 20px 22px; border-radius: 14px; background: var(--surface); }
+.rcp header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.rcp header .svh { margin: 0; }
+.rcp select { height: 32px; padding: 0 10px; border-radius: 8px; border: 0; background: var(--hover); color: var(--ink); outline: 0; }
+.rcp-empty { margin: 0; color: var(--ink-2); font-size: 14px; }
+.rcp-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 18px; }
+.rcp-stats div { padding: 14px 16px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.rcp-stats b { display: block; font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
+.rcp-stats span { color: var(--ink-2); font-size: 12.5px; }
+.rcp-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px; }
+.rcp ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; align-content: start; }
+.rcp li { display: grid; grid-template-columns: 20px 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 6px 4px; border-radius: 8px; }
+.rcp li.rcp-h { display: block; padding: 0 4px 6px; font-weight: 700; color: var(--ink-2); font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+.rcp li em { font-style: normal; color: var(--ink-2); text-align: center; font-variant-numeric: tabular-nums; }
+.rcp li img, .rcp li i { width: 40px; height: 40px; border-radius: 6px; object-fit: cover; background: var(--surface-2); }
+.rcp li span { min-width: 0; display: grid; color: var(--ink-2); font-size: 13px; }
+.rcp li span b { color: var(--ink); font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rcp li small { color: var(--ink-2); font-variant-numeric: tabular-nums; }

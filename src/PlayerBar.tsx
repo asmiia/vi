@@ -53,7 +53,7 @@ function Scrub({ disabled, onSeek }: { disabled: boolean; onSeek: (ms: number) =
   )
 }
 
-/** Spotify-style media controls. */
+/** Media controls. */
 export default memo(function PlayerBar(p: Props) {
   const { now } = p
   const volIcon = p.volume === 0 ? IC.mute : p.volume < 0.5 ? IC.volLow : IC.vol
