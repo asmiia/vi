@@ -1,6 +1,6 @@
 <h1 align="center">Vi</h1>
 
-<p align="center"><b>Every music source in one player.</b><br/>YouTube Music, SoundCloud, Spotify, Apple Music and your own files, in a single Spotify-style desktop app.</p>
+<p align="center"><b>Every music source in one player.</b><br/>YouTube Music, SoundCloud, Spotify, Apple Music and your own files, in a single desktop app.</p>
 
 <p align="center">
   <a href="https://github.com/asmiia/vi/releases/latest"><img src="https://img.shields.io/github/v/release/asmiia/vi?include_prereleases&label=download" alt="Latest release" /></a>
