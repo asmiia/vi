@@ -2061,3 +2061,14 @@ input, textarea, [contenteditable], .lylines { user-select: text; -webkit-user-s
 .qitem[draggable=true] { cursor: grab; }
 .qitem.dragging { opacity: .4; }
 .qitem.dropat { box-shadow: inset 0 2px 0 var(--accent, var(--ink)); }
+.main, .right { scroll-behavior: auto; }
+.lenis.lenis-stopped { overflow: hidden; }
+.hcard > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hcard > span:last-child { display: block; min-width: 0; }
+.hcard > span:last-child * { display: inline; }
+.ahero.prof.hasbanner { min-height: 320px; }
+.ahero.prof.hasbanner::before { background: linear-gradient(to bottom, transparent 35%, rgba(0, 0, 0, .65)), var(--hero-art) center / cover no-repeat; opacity: 1; filter: none; transform: none; }
+.prof-bbtns { position: absolute; top: 16px; right: 16px; z-index: 2; display: flex; gap: 8px; opacity: 0; transition: opacity .15s; }
+.ahero.prof:hover .prof-bbtns, .prof-bbtns:focus-within { opacity: 1; }
+.prof-bbtns .btn { padding: 7px 14px; border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(0, 0, 0, .55); color: #fff; backdrop-filter: blur(10px); }
+.prof-bbtns .btn:hover { background: rgba(0, 0, 0, .75); }

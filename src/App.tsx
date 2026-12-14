@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Lenis from 'lenis'
 import type { CSSProperties } from 'react'
 import type { ArtistPage, Card, Provider, ProviderId, SearchExtra, Section, Track } from './types'
 import { appleProvider } from './providers/apple'
@@ -134,6 +135,23 @@ export default function App() {
   useEffect(() => { save('vinyl.pinned', pinned) }, [pinned])
   const [followed, setFollowed] = useState<string[]>(() => load<string[]>(FOLLOWED, []))
   const [toast, setToast] = useState('')
+  useEffect(() => {
+    const made = new Map<Element, Lenis>()
+    const hook = () => document.querySelectorAll('.main, .right').forEach((el) => {
+      if (made.has(el)) return
+      made.set(el, new Lenis({ wrapper: el as HTMLElement, content: el as HTMLElement, autoRaf: true, lerp: 0.12, allowNestedScroll: true }))
+    })
+    hook()
+    const mo = new MutationObserver(() => { made.forEach((l, el) => { if (!el.isConnected) { l.destroy(); made.delete(el) } }); hook() })
+    mo.observe(document.body, { childList: true, subtree: true })
+    return () => { mo.disconnect(); made.forEach((l) => l.destroy()) }
+  }, [])
+  const [chart, setChart] = useState<Track[]>(() => { try { const c = JSON.parse(localStorage.getItem('vi-billboard') || 'null'); return c?.tracks ?? [] } catch { return [] } })
+  useEffect(() => {
+    if (!isTauri) return
+    try { const c = JSON.parse(localStorage.getItem('vi-billboard') || 'null'); if (c && Date.now() - c.at < 6 * 3600e3 && c.tracks.length) return } catch { void 0 }
+    rust<Track[]>('billboard_hot100', { limit: 30 }).then((tracks) => { if (!tracks.length) return; setChart(tracks); localStorage.setItem('vi-billboard', JSON.stringify({ at: Date.now(), tracks })) }).catch(() => {})
+  }, [])
 
   const [notes, setNotes] = useState<{ text: string; bad: boolean; at: number }[]>([])
   const [bellOpen, setBellOpen] = useState(false)
@@ -1253,6 +1271,7 @@ export default function App() {
       {recent.length > 0 && <Shelf artist={shelfArtist} title="Jump back in" tracks={recent} onPlay={stablePlay} onHover={hoverWarm} onMenu={(t, e) => trackMenu(t, e, { list: recent })} onAll={() => showAll('Recently played', recent)} />}
       {filter === 'all' && fresh && fresh.page.songs.length > 4 && <Shelf artist={shelfArtist} title={`Popular from ${fresh.artist}`} tracks={fresh.page.songs.slice(0, 18)} onPlay={(t) => play(t, fresh.page.songs.slice(0, 18))} onHover={hoverWarm} onMenu={(t, e) => trackMenu(t, e, { list: fresh.page.songs })} onAll={() => openArtist(fresh.artist)} />}
       {filter === 'all' && fresh && fresh.page.related.length > 2 && <CardShelf title="Artists you might like" round items={fresh.page.related} onOpen={(c) => openArtist(c.title)} />}
+      {(filter === 'all' || filter === 'youtube') && chart.length > 0 && <Shelf artist={shelfArtist} title="Billboard Hot 100" tracks={chart} onPlay={(t) => play(t, chart)} onHover={hoverWarm} onMenu={(t, e) => trackMenu(t, e, { list: chart })} onAll={() => showAll('Billboard Hot 100', chart)} />}
       {shelves.map((s) => <Shelf artist={shelfArtist} key={s.provider + s.title} title={s.title} tracks={s.tracks} onPlay={stablePlay} onHover={hoverWarm} onMenu={(t, e) => trackMenu(t, e, { list: s.tracks })} onAll={() => showAll(s.title, s.tracks)} />)}
       {anyConnected && !recent.length && !shelves.length && <p className="hint">Nothing here yet. Search above or play something and it will show up.</p>}
     </div>
@@ -1627,7 +1646,7 @@ export default function App() {
 
       <main className="main">
         {showSettings && showProfile ? (
-          <ProfilePage name={settings.profileName} img={settings.profileImg} onName={(profileName) => set({ profileName })} onImg={(profileImg) => set({ profileImg })}
+          <ProfilePage name={settings.profileName} img={settings.profileImg} onName={(profileName) => set({ profileName })} onImg={(profileImg) => set({ profileImg })} banner={settings.profileBanner} onBanner={(profileBanner) => set({ profileBanner })}
             line={`${history.length} songs played · ${(() => { const m = Math.round(history.reduce((n, h) => n + (h.durationMs || 0), 0) / 60000); return m >= 120 ? `${Math.round(m / 60)} h` : `${m} min` })()} listened · ${liked.length} liked · ${playlists.length} playlists · ${followed.length} following`}>
             <div className="actions">
               <button className="bigplay" aria-label="Play" disabled={!history.length} onClick={() => startPlay(history)}><I d={IC.play} size={26} /></button>
@@ -1649,7 +1668,7 @@ export default function App() {
               s={settings} set={set} providers={providers} colors={COLORS} historyCount={history.length}
               onConnect={connect} onDisconnect={disconnect}
               onClearHistory={() => setHistory([])}
-              onReset={() => setSettings((s) => { const n = { ...defaults, profileName: s.profileName, profileImg: s.profileImg, spotifyId: s.spotifyId, appleToken: s.appleToken, ytdlpPath: s.ytdlpPath, ytCookies: s.ytCookies }; saveSettings(n); return n })}
+              onReset={() => setSettings((s) => { const n = { ...defaults, profileName: s.profileName, profileImg: s.profileImg, profileBanner: s.profileBanner, spotifyId: s.spotifyId, appleToken: s.appleToken, ytdlpPath: s.ytdlpPath, ytCookies: s.ytCookies }; saveSettings(n); return n })}
             />
           </>
         ) : lyricsOpen && now ? (lyFull ? null : <LyricsView track={now} playing={playing} onSeek={seek} onFull={() => setLyFull(true)} />)

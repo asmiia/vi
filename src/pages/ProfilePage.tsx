@@ -7,8 +7,26 @@ interface Props {
   img: string
   onName: (n: string) => void
   onImg: (dataUrl: string) => void
+  banner: string
+  onBanner: (dataUrl: string) => void
   line: string
   children?: ReactNode
+}
+
+function wide(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file)
+    const im = new Image()
+    im.onload = () => {
+      const k = Math.min(1, 1600 / im.width)
+      const c = Object.assign(document.createElement('canvas'), { width: Math.round(im.width * k), height: Math.round(im.height * k) })
+      c.getContext('2d')!.drawImage(im, 0, 0, c.width, c.height)
+      URL.revokeObjectURL(url)
+      resolve(c.toDataURL('image/jpeg', 0.86))
+    }
+    im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('not an image')) }
+    im.src = url
+  })
 }
 
 function shrink(file: File): Promise<string> {
@@ -27,13 +45,19 @@ function shrink(file: File): Promise<string> {
   })
 }
 
-export default function ProfilePage({ name, img, onName, onImg, line, children }: Props) {
+export default function ProfilePage({ name, img, onName, onImg, banner, onBanner, line, children }: Props) {
   const file = useRef<HTMLInputElement>(null)
+  const bfile = useRef<HTMLInputElement>(null)
   const [draft, setDraft] = useState(name)
   const commit = () => { const n = draft.trim() || 'You'; setDraft(n); onName(n) }
   return (
     <>
-      <section className="ahero prof" style={{ '--hero-art': img ? `url("${img}")` : 'none' } as CSSProperties}>
+      <section className={'ahero prof' + (banner ? ' hasbanner' : '')} style={{ '--hero-art': banner ? `url("${banner}")` : img ? `url("${img}")` : 'none' } as CSSProperties}>
+        <div className="prof-bbtns">
+          <button className="btn" onClick={() => bfile.current?.click()}>{banner ? 'Change banner' : 'Add banner'}</button>
+          {banner && <button className="btn" onClick={() => onBanner('')}>Remove</button>}
+          <input ref={bfile} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) wide(f).then(onBanner).catch(() => {}) }} />
+        </div>
         <div className="aav">
           <button className="prof-pic" title="Choose a photo" aria-label="Choose a photo" onClick={() => file.current?.click()}>
             {img ? <img src={img} alt="" /> : <I d={IC.user} size={96} />}

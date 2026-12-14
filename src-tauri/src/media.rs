@@ -1836,6 +1836,19 @@ pub async fn yt_radio(media: State<'_, Media>, video_id: String) -> Result<Vec<W
   Ok(parse_radio(&media.post("https://music.youtube.com/youtubei/v1/next?prettyPrint=false", body).await?))
 }
 
+#[tauri::command]
+pub async fn billboard_hot100(media: State<'_, Media>, limit: Option<usize>) -> Result<Vec<WebTrack>, String> {
+  let v: Value = media.http.get("https://raw.githubusercontent.com/mhollingshead/billboard-hot-100/main/recent.json").timeout(Duration::from_secs(15)).send().await.map_err(e2s)?.error_for_status().map_err(e2s)?.json().await.map_err(e2s)?;
+  let rows: Vec<(String, String)> = v["data"].as_array().ok_or("no chart")?.iter().filter_map(|r| Some((r["song"].as_str()?.to_string(), r["artist"].as_str()?.to_string()))).take(limit.unwrap_or(30).min(100)).collect();
+  let m = &*media;
+  let found = futures_util::future::join_all(rows.iter().map(|(song, artist)| async move {
+    let first = artist.split([',', '&']).next().unwrap_or(artist).split(" Featuring ").next().unwrap_or(artist).trim().to_lowercase();
+    let hits = m.yt_search(&format!("{artist} {song}")).await.ok()?;
+    hits.iter().find(|t| t.artist.to_lowercase().contains(&first)).or(hits.first()).cloned()
+  })).await;
+  Ok(found.into_iter().flatten().collect())
+}
+
 #[derive(Serialize)]
 pub struct ScShelf {
   title: String,

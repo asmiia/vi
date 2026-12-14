@@ -71,6 +71,7 @@ export interface Settings {
   ytdlpPath: string
   profileName: string
   profileImg: string
+  profileBanner: string
   ytCookies: '' | 'firefox' | 'edge' | 'chrome' | 'brave'
 }
 
@@ -78,7 +79,7 @@ const KEY = 'vinyl.settings'
 export const defaults: Settings = {
   eq: defaultEq, fx: defaultFx, spotifyFx: false, theme: 'auto', accent: '', bg: 55, scale: 100, compact: false, reduceMotion: false, themeFont: 'system', themeFontCustom: '', themeOpacity: 100, themeBlur: 0, themeMesh: false, panelTint: true, customCss: '', rail: false, rightW: 340, leftW: 0,
   volume: 0.8, crossfade: 0, gapless: true, preferSource: '', autoplay: true, prefetch: true, dj: false, djVoice: '', djEngine: 'system', djKokoro: 'heart', djClarity: 5, djTtsService: 'openai', djElevenKey: '', djTtsModel: '', djTtsVoice: '', djNatural: 'lessac', djEvery: 2, djAi: false, djAiPreset: 'groq', djAiKey: '', djAiModel: '', djAiUrl: '', downloadDir: '', video: true, videoHeight: 720, lyrics: true, lyricsSize: 'medium', lyricsLang: 'en',
-  discord: true, discordId: '1568817512252965044',  lastfmKey: '', lastfmSecret: '', lastfmSession: '', lastfmUser: '', rgb: false, rgbMode: 'album', rgbColor: '#ff3366', rgbWled: '', rgbOpenrgb: '', spotifyId: '', appleToken: '', ytdlpPath: '', ytCookies: '', profileName: 'You', profileImg: '',
+  discord: true, discordId: '1568817512252965044',  lastfmKey: '', lastfmSecret: '', lastfmSession: '', lastfmUser: '', rgb: false, rgbMode: 'album', rgbColor: '#ff3366', rgbWled: '', rgbOpenrgb: '', spotifyId: '', appleToken: '', ytdlpPath: '', ytCookies: '', profileName: 'You', profileImg: '', profileBanner: '',
 }
 
 export function loadSettings(): Settings {

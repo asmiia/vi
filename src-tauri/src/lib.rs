@@ -86,6 +86,7 @@ pub fn run() {
       media::sc_user_banner,
       media::yt_album,
       media::yt_radio,
+      media::billboard_hot100,
       media::sc_shelves,
       media::sc_related,
       media::sc_playlist_tracks,
