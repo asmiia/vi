@@ -1,0 +1,2 @@
+{ "name": "Internet Radio", "version": "1.0.0", "author": "example", "description": "Search live radio stations (radio-browser.info)",
+  "permissions": ["source", "network:de1.api.radio-browser.info", "audio:any"] }
