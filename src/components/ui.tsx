@@ -80,7 +80,7 @@ export function RetryImg({ src, onFail, ...rest }: React.ImgHTMLAttributes<HTMLI
   const [n, setN] = useState(0)
   const [dead, setDead] = useState(false)
   useEffect(() => { setN(0); setDead(false) }, [src])
-  return <img {...rest} style={dead ? { ...rest.style, visibility: 'hidden' } : rest.style} src={n ? src + (src.includes('?') ? '&' : '?') + 'r=' + n : src} onError={() => { if (n < 3) setTimeout(() => setN((x) => x + 1), 1500 * 2 ** n); else { setDead(true); if (n < 8) setTimeout(() => setN((x) => x + 1), 20000); else onFail?.() } }} />
+  return <img {...rest} data-own="" style={dead ? { ...rest.style, visibility: 'hidden' } : rest.style} src={n ? src + (src.includes('?') ? '&' : '?') + 'r=' + n : src} onError={() => { if (n < 3) setTimeout(() => setN((x) => x + 1), 1500 * 2 ** n); else { setDead(true); if (n < 8) setTimeout(() => setN((x) => x + 1), 20000); else onFail?.() } }} />
 }
 
 export const Art = memo(function Art({ t: t0, round }: { t: Track; round?: boolean }) {

@@ -9,7 +9,7 @@ const retryAll = () => {
   document.addEventListener('load', (e) => { if (e.target instanceof HTMLImageElement && e.target.style.visibility === 'hidden') { e.target.style.visibility = ''; delete e.target.dataset.r } }, true)
   document.addEventListener('error', (e) => {
   const el = e.target
-  if (!(el instanceof HTMLImageElement)) return
+  if (!(el instanceof HTMLImageElement) || el.dataset.own !== undefined) return
   const n = Number(el.dataset.r ?? 0)
 
   if (!base || !el.src.startsWith(base) || n >= 8) { el.style.visibility = 'hidden'; return }
